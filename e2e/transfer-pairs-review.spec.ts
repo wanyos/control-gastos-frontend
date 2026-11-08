@@ -324,9 +324,10 @@ test('reaches the screen from the sidebar and sees every pair, only the fine lab
 
   await page.goto('/')
   const entries = page.locator('nav a')
-  await expect(entries.nth(2)).toHaveText('Rules')
-  await expect(entries.nth(3)).toHaveText('Transfers')
-  await entries.nth(3).click()
+  // Since feature 41 Transfers is in the Manage group: Review, Transfers, My accounts, Rules.
+  await expect(entries.nth(6)).toHaveText('Transfers')
+  await expect(entries.nth(8)).toHaveText('Rules')
+  await entries.nth(6).click()
 
   await expect(page).toHaveURL(/\/transfers$/)
   await expect(page.getByTestId('pairs-heading')).toHaveText('Linked pairs (4)')

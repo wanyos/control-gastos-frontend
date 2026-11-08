@@ -289,9 +289,10 @@ async function openFromMenu(page: Page): Promise<void> {
   await page.goto('/')
   await expect(page).toHaveURL(/\/net-worth$/)
   const entries = page.locator('nav a')
-  await expect(entries.nth(5)).toHaveText('Overview')
-  await expect(entries.nth(6)).toHaveText('Expenses by category')
-  await entries.nth(6).click()
+  // Since feature 41 the data screens go first: Net Worth, Overview, Expenses by category…
+  await expect(entries.nth(1)).toHaveText('Overview')
+  await expect(entries.nth(2)).toHaveText('Expenses by category')
+  await entries.nth(2).click()
   await expect(page).toHaveURL(/\/expenses-by-category$/)
   await expect(page.getByTestId('expenses-sentence')).toBeVisible()
 }

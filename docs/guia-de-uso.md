@@ -75,11 +75,15 @@ En algunos casos el texto puede ser `Couldn't reach the server.` en lugar de
 
 ### Tres cosas que valen para toda la aplicación
 
-- **El menú de la izquierda** tiene nueve entradas, en este orden: `Net Worth`,
-  `Review`, `Rules`, `Transfers`, `My accounts`, `Overview`,
-  `Expenses by category`, `Movements`, `Investments`. `My accounts` está desde
-  la feature 36 y `Expenses by category` desde la feature 37, en el sitio de
-  `Monthly cost` (feature 32), que la feature 37 quitó. Junto a `Review`
+- **El menú de la izquierda** tiene nueve entradas en dos grupos (desde la
+  feature 41). Arriba, sin título, las cinco para ver tus datos: `Net Worth`,
+  `Overview`, `Expenses by category`, `Movements`, `Investments`. Debajo, tras
+  una línea y con el título pequeño `Manage`, las cuatro donde cambias o
+  revisas cosas: `Review`, `Transfers`, `My accounts`, `Rules`. Con la barra
+  estrecha, solo con iconos, la línea se sigue viendo y el título `Manage` no.
+  `My accounts` está desde la feature 36 y `Expenses by category` desde la
+  feature 37, en el sitio de `Monthly cost` (feature 32), que la feature 37
+  quitó. Junto a `Review`
   puede salir un número (sección 5) y, desde la feature 35, otro junto a
   `Transfers` (sección 7).
 - **La barra de arriba** enseña el nombre de la pantalla y, a la derecha, el

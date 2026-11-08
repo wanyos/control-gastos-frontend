@@ -29,6 +29,8 @@ declare module 'vue-router' {
     label?: string
     /** Sidebar icon, imported one by one so the icon set stays tree-shaken. */
     icon?: LucideIcon
+    /** Listed in the lower sidebar group, under `Manage` (feature 41). */
+    inManageGroup?: boolean
   }
 }
 
@@ -42,12 +44,14 @@ export const REVIEW_ROUTE_NAME = 'review'
  * single source of truth for the sidebar entries and the topbar title, so a
  * route and its navigation entry can never drift apart.
  *
- * Array order is sidebar order. Every route has its own view since feature 39, which
+ * Array order is sidebar order. Since feature 41 the sidebar shows two groups: first the
+ * screens to look at the data, then, under `Manage`, the ones marked `inManageGroup`
+ * (Review, Transfers, My accounts, Rules), so those four go last. Every route has its own view since feature 39, which
  * put the Deposits card on `/investments` (the last one that showed the shared
  * placeholder, now removed). `/movements` is the statement since feature 19 — the whole
  * history month by month, a different screen from `/review`, which is the queue of what is still pending. `/overview` is the
  * month at a glance since feature 25; the home is still the net worth.
- * `/expenses-by-category` (feature 37), right below it, is what the spending of a month or
+ * `/expenses-by-category` (feature 37), right below `/overview`, is what the spending of a month or
  * a year went on; it took the place of `/monthly-cost` (feature 32), which feature 37
  * removed: that old address is now treated like any unknown one and goes home.
  * `/own-accounts` (feature 36), right below `Transfers`, is the table of your own accounts.
@@ -59,30 +63,6 @@ export const routes: RouteRecordRaw[] = [
     name: HOME_ROUTE_NAME,
     component: NetWorthView,
     meta: { label: 'Net Worth', icon: Wallet },
-  },
-  {
-    path: '/review',
-    name: REVIEW_ROUTE_NAME,
-    component: ReviewView,
-    meta: { label: 'Review', icon: ListChecks },
-  },
-  {
-    path: '/rules',
-    name: 'rules',
-    component: RulesView,
-    meta: { label: 'Rules', icon: WandSparkles },
-  },
-  {
-    path: '/transfers',
-    name: 'transfers',
-    component: TransfersView,
-    meta: { label: 'Transfers', icon: Link2 },
-  },
-  {
-    path: '/own-accounts',
-    name: 'own-accounts',
-    component: OwnAccountsView,
-    meta: { label: 'My accounts', icon: Landmark },
   },
   {
     path: '/overview',
@@ -108,6 +88,30 @@ export const routes: RouteRecordRaw[] = [
     component: InvestmentsView,
     meta: { label: 'Investments', icon: ChartLine },
   },
+  {
+    path: '/review',
+    name: REVIEW_ROUTE_NAME,
+    component: ReviewView,
+    meta: { label: 'Review', icon: ListChecks, inManageGroup: true },
+  },
+  {
+    path: '/transfers',
+    name: 'transfers',
+    component: TransfersView,
+    meta: { label: 'Transfers', icon: Link2, inManageGroup: true },
+  },
+  {
+    path: '/own-accounts',
+    name: 'own-accounts',
+    component: OwnAccountsView,
+    meta: { label: 'My accounts', icon: Landmark, inManageGroup: true },
+  },
+  {
+    path: '/rules',
+    name: 'rules',
+    component: RulesView,
+    meta: { label: 'Rules', icon: WandSparkles, inManageGroup: true },
+  },
   // A mistyped address used to leave the main area blank (2026-10-16): it goes home.
   { path: '/:pathMatch(.*)*', redirect: { name: HOME_ROUTE_NAME } },
 ]
@@ -116,12 +120,20 @@ export interface NavEntry {
   name: string
   label: string
   icon: LucideIcon
+  inManageGroup: boolean
 }
 
 /** What the sidebar lists: every named route that declares a label and an icon. */
 export const navEntries: NavEntry[] = routes.flatMap((route) =>
   route.name && route.meta?.label && route.meta.icon
-    ? [{ name: String(route.name), label: route.meta.label, icon: route.meta.icon }]
+    ? [
+        {
+          name: String(route.name),
+          label: route.meta.label,
+          icon: route.meta.icon,
+          inManageGroup: route.meta.inManageGroup === true,
+        },
+      ]
     : [],
 )
 

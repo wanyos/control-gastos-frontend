@@ -52,7 +52,8 @@ src/
   main.ts                 # bootstrap: createApp + Pinia + Router
   App.vue                 # raíz: envuelve AppShell
   router/
-    index.ts              # todas las rutas; su meta.label/meta.icon alimenta la sidebar (feature #8)
+    index.ts              # todas las rutas; su meta.label/meta.icon alimenta la sidebar (feature #8),
+                          # y meta.inManageGroup pone la entrada en el grupo `Manage` (feature #41)
   features/
     <feature>/            # p.ej. expenses, incomes, dashboard
       components/         # componentes de presentación de la feature
@@ -178,7 +179,7 @@ src/
                           # con `It's mine` y `Not mine`) y DoubtfulOwnershipCountBadge (el
                           # número de esos dudosos junto a `Transfers` en el menú, que monta
                           # AppSidebar) (#35)
-      views/              # TransfersView (ruta /transfers, justo debajo de Rules); desde la
+      views/              # TransfersView (ruta /transfers, justo debajo de Review, en el grupo `Manage`); desde la
                           # #35 la sección de dudosos de dinero propio va arriba del todo
       store.ts            # useTransfersStore: las listas (cada una con su estado),
                           # la elección de cada grupo, el diálogo, el aviso y el deshacer;

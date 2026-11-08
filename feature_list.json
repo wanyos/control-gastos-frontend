@@ -2255,6 +2255,62 @@
           "comando": "grep -qF \"opens investments and sees the gain of each product and the total\" e2e/investments.spec.ts && pnpm exec playwright test e2e/investments.spec.ts --project=chromium -g \"opens investments and sees the gain of each product and the total\""
         }
       ]
+    },
+    {
+      "id": 41,
+      "name": "sidebar-groups",
+      "title": "El menú lateral en dos grupos: ver mis datos y cambiar o revisar",
+      "status": "done",
+      "intent": {
+        "que_quiero": "Que el menú lateral separe a simple vista las pantallas que uso para ver mis datos día a día de las que uso para cambiar, configurar o revisar los datos. [Redactado por el leader a partir de lo que dijo el humano el 2026-11-08; aprobado el 2026-11-08 sin cambios]",
+        "por_que": "Hoy el menú tiene nueve entradas mezcladas, y no todas son para lo mismo: unas son para ver los datos y otras para acciones o configuración.",
+        "como_se_que_esta_bien": [
+          "Arriba, las cinco pantallas para ver mis datos, en este orden: Net Worth, Overview, Expenses by category, Movements, Investments.",
+          "Abajo, separadas por una línea y con el título pequeño «Manage», las cuatro donde cambio o reviso cosas, en este orden: Review, Transfers, My accounts, Rules. [nombre «Manage» recomendado por el leader y aceptado por el humano el 2026-11-08; orden corregido por el humano el 2026-11-08 para que My accounts siga justo debajo de Transfers, como decidió en la feature 36]",
+          "Los números de Review y Transfers (lo que me espera) se siguen viendo junto a su nombre, en el grupo de abajo.",
+          "Con la barra lateral estrecha, solo con iconos, la línea entre los dos grupos se sigue viendo y el título «Manage» no. [añadido por el leader]",
+          "Las pantallas, sus direcciones y Net Worth como pantalla de inicio no cambian. [añadido por el leader]",
+          "Textos en inglés, en claro y en oscuro, y pnpm type-check, lint, test:unit, build e ./init.sh en verde. [añadido por el leader]: estándar del proyecto"
+        ],
+        "que_no_quiero": [
+          "Una página de configuración que junte varias pantallas: los números de Review y Transfers dejarían de verse. [recomendado por el leader; el humano eligió dos grupos el 2026-11-08]",
+          "Cambiar nada dentro de las pantallas, ni el botón Import de la barra de arriba. [añadido por el leader]"
+        ],
+        "delego_en_agente": [
+          "El aspecto exacto de la línea y del título del grupo, con los tokens de color del tema."
+        ],
+        "respuestas_del_humano": [
+          "Del 2026-11-08: eligió dos grupos en el mismo menú, aceptó los nombres que recomendara el leader y le pidió redactar la feature para corregirla él.",
+          "Del 2026-11-08: aprobó la feature tal como la redactó el leader.",
+          "Del 2026-11-08: con la feature ya implementada, eligió el orden Review, Transfers, My accounts, Rules en Manage, para respetar su decisión de la feature 36 (My accounts justo debajo de Transfers)."
+        ]
+      },
+      "acceptance": [
+        "Arriba, las cinco pantallas para ver mis datos, en este orden: Net Worth, Overview, Expenses by category, Movements, Investments.",
+        "Abajo, separadas por una línea y con el título pequeño «Manage», las cuatro donde cambio o reviso cosas, en este orden: Review, Transfers, My accounts, Rules. [nombre «Manage» recomendado por el leader y aceptado por el humano el 2026-11-08; orden corregido por el humano el 2026-11-08 para que My accounts siga justo debajo de Transfers, como decidió en la feature 36]",
+        "Los números de Review y Transfers (lo que me espera) se siguen viendo junto a su nombre, en el grupo de abajo.",
+        "Con la barra lateral estrecha, solo con iconos, la línea entre los dos grupos se sigue viendo y el título «Manage» no. [añadido por el leader]",
+        "Las pantallas, sus direcciones y Net Worth como pantalla de inicio no cambian. [añadido por el leader]",
+        "Textos en inglés, en claro y en oscuro, y pnpm type-check, lint, test:unit, build e ./init.sh en verde. [añadido por el leader]: estándar del proyecto"
+      ],
+      "checks": [
+        {
+          "descripcion": "Arriba, las cinco pantallas para ver mis datos, en este orden: Net Worth, Overview, Expenses by category, Movements, Investments.",
+          "comando": "grep -qF \"lists the five data screens first, in order\" src/shared/components/__tests__/AppSidebar.spec.ts && pnpm exec vitest run src/shared/components/__tests__/AppSidebar.spec.ts -t \"lists the five data screens first, in order\""
+        },
+        {
+          "descripcion": "Abajo, separadas por una línea y con el título pequeño «Manage», las cuatro donde cambio o reviso cosas, en este orden: Review, Transfers, My accounts, Rules. [nombre «Manage» recomendado por el leader y aceptado por el humano el 2026-11-08; orden corregido por el humano el 2026-11-08 para que My accounts siga justo debajo de Transfers, como decidió en la feature 36]",
+          "comando": "grep -qF \"lists Review, Transfers, My accounts and Rules under Manage, after a divider\" src/shared/components/__tests__/AppSidebar.spec.ts && pnpm exec vitest run src/shared/components/__tests__/AppSidebar.spec.ts -t \"lists Review, Transfers, My accounts and Rules under Manage, after a divider\""
+        },
+        {
+          "descripcion": "Los números de Review y Transfers (lo que me espera) se siguen viendo junto a su nombre, en el grupo de abajo.",
+          "comando": "grep -qF \"keeps the Review and Transfers counts in the Manage group\" src/shared/components/__tests__/AppSidebar.spec.ts && pnpm exec vitest run src/shared/components/__tests__/AppSidebar.spec.ts -t \"keeps the Review and Transfers counts in the Manage group\""
+        },
+        {
+          "descripcion": "Con la barra lateral estrecha, solo con iconos, la línea entre los dos grupos se sigue viendo y el título «Manage» no. [añadido por el leader]",
+          "comando": "grep -qF \"keeps the divider and hides the Manage title when the sidebar shows only icons\" src/shared/components/__tests__/AppSidebar.spec.ts && pnpm exec vitest run src/shared/components/__tests__/AppSidebar.spec.ts -t \"keeps the divider and hides the Manage title when the sidebar shows only icons\""
+        }
+      ]
     }
   ]
 }

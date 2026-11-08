@@ -31,16 +31,17 @@ describe('router', () => {
   it('declares the nine navigable routes with English paths', () => {
     const paths = routes.filter((route) => route.name).map((route) => route.path)
 
+    // Sidebar order since feature 41: the five data screens, then the Manage group.
     expect(paths).toEqual([
       '/net-worth',
-      '/review',
-      '/rules',
-      '/transfers',
-      '/own-accounts',
       '/overview',
       '/expenses-by-category',
       '/movements',
       '/investments',
+      '/review',
+      '/transfers',
+      '/own-accounts',
+      '/rules',
     ])
   })
 
@@ -99,6 +100,7 @@ describe('router', () => {
       name: 'expenses-by-category',
       label: 'Expenses by category',
       icon: ChartBar,
+      inManageGroup: false,
     })
   })
 
@@ -116,6 +118,7 @@ describe('router', () => {
     expect(router.currentRoute.value.path).toBe('/net-worth')
   })
 
+  // Right below Transfers since feature 36; both in the Manage group since feature 41.
   it('lists My accounts in the menu right below Transfers', () => {
     expect(newRouter().resolve('/own-accounts').matched[0]?.components?.default).toBe(
       OwnAccountsView,
@@ -126,6 +129,7 @@ describe('router', () => {
       name: 'own-accounts',
       label: 'My accounts',
       icon: Landmark,
+      inManageGroup: true,
     })
   })
 
@@ -149,15 +153,17 @@ describe('router', () => {
   })
 
   // Feature 39 put the Deposits card of feature 38 on /investments, the last route that
-  // still showed the shared placeholder. Same entry, same icon, same place.
+  // still showed the shared placeholder. Same entry and icon; since feature 41 it is the
+  // last of the data screens, right above the Manage group.
   it('mounts the investments screen on /investments (feature 39)', () => {
     expect(newRouter().resolve('/investments').matched[0]?.components?.default).toBe(
       InvestmentsView,
     )
-    expect(navEntries.at(-1)).toEqual({
+    expect(navEntries.filter((entry) => !entry.inManageGroup).at(-1)).toEqual({
       name: 'investments',
       label: 'Investments',
       icon: ChartLine,
+      inManageGroup: false,
     })
   })
 
@@ -171,25 +177,37 @@ describe('router', () => {
   it('exposes one navigation entry per navigable route, in sidebar order', () => {
     expect(navEntries.map((entry) => entry.name)).toEqual([
       HOME_ROUTE_NAME,
-      REVIEW_ROUTE_NAME,
-      'rules',
-      'transfers',
-      'own-accounts',
       'overview',
       'expenses-by-category',
       'movements',
       'investments',
+      REVIEW_ROUTE_NAME,
+      'transfers',
+      'own-accounts',
+      'rules',
     ])
     expect(navEntries.map((entry) => entry.label)).toEqual([
       'Net Worth',
-      'Review',
-      'Rules',
-      'Transfers',
-      'My accounts',
       'Overview',
       'Expenses by category',
       'Movements',
       'Investments',
+      'Review',
+      'Transfers',
+      'My accounts',
+      'Rules',
+    ])
+    // Feature 41: the last four go in the Manage group, the first five above it.
+    expect(navEntries.map((entry) => entry.inManageGroup)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
     ])
     for (const entry of navEntries) {
       expect(entry.icon, `${entry.name} has no icon`).toBeTruthy()

@@ -103,6 +103,8 @@
    contrast: --ink-on-dark on --surface-inverse >= 4.5 (wordmark)
    contrast: --accent on --surface-inverse >= 3 (wordmark dot)
    contrast: --ink-on-dark/70 on --surface-inverse >= 4.5 (idle entries and icons)
+   contrast: --ink-on-dark/70 on --surface-inverse >= 4.5 (Manage group title)
+   contrast: --ink-on-dark/40 on --surface-inverse >= 3 (line above the Manage group)
    contrast: --ink-on-dark/70 on --ink-on-dark/5 over --surface-inverse >= 4.5 (hovered entry)
    contrast: --accent on --accent/15 over --surface-inverse >= 4.5 (active entry)
    contrast: --ink-on-dark on --accent/15 over --surface-inverse >= 4.5 (Review pending count)
