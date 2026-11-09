@@ -105,6 +105,28 @@ describe('AppShell', () => {
     },
   )
 
+  // Feature 42: the small button of the last imports, right after Import, asking nothing
+  // until it is pressed.
+  it('puts the last imports button right after the Import button in the topbar', async () => {
+    const { wrapper } = await mountShell('/net-worth')
+
+    const actions = wrapper.get('header [data-test="import-button"]').element.closest('header')!
+    const buttons = [...actions.querySelectorAll('button')]
+    const importIndex = buttons.findIndex((b) => b.dataset.test === 'import-button')
+    expect(importIndex).toBeGreaterThanOrEqual(0)
+    const next = buttons[importIndex + 1]
+    expect(next?.dataset.test).toBe('last-imports-button')
+    expect(next?.getAttribute('aria-label')).toBe('Last imports')
+    expect(next?.getAttribute('aria-expanded')).toBe('false')
+    // Only one, and not in the menu.
+    expect(wrapper.findAll('[data-test="last-imports-button"]')).toHaveLength(1)
+    expect(wrapper.findAll('nav a').map((link) => link.text())).not.toContain('Last imports')
+    const asked = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.map(([input]) => new URL(String(input)).pathname)
+    expect(asked).not.toContain('/api/last-imports')
+  })
+
   it('lists a Review entry that goes to /review (feature 15, R1)', async () => {
     const { wrapper } = await mountShell('/net-worth')
 

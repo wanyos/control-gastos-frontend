@@ -63,18 +63,25 @@ src/
       service.ts          # acceso a la API + mapeo a tipos del frontend
       types.ts            # tipos/interfaces propios (derivados del contrato)
       __tests__/          # tests co-localizados (*.spec.ts)
-    import/               # features #13-#14: botón Import de la barra, aviso de pendientes y modal
+    import/               # features #13-#14: botón Import de la barra, aviso de pendientes y modal;
+                          # feature #42: botón y ventana de las últimas importaciones, junto a Import
       components/         # ImportButton, ImportDialog, ImportPhases, PendingList, ImportSummary, FileIssueList (#13);
                           # ImportDetails, ReportSection, FinalPassAlerts, BalanceMismatchList, UnreadLineList,
-                          # AmbiguousTransferList, CategoryConflictList, ImportedFileList, FileHeadingLine (#14)
+                          # AmbiguousTransferList, CategoryConflictList, ImportedFileList, FileHeadingLine (#14);
+                          # LastImportsButton, LastImportsPanel, LastImportLine (#42)
       store.ts            # useImportStore: pendientes + máquina de estados del modal;
                           # `newDoubtfulCount`: cuántos movimientos dudosos de dinero propio
                           # hay justo después de importar que no estaban justo antes (#35)
+      lastImportsStore.ts # useLastImportsStore: `data`, `isLoading`, `error`, `load()`; se pide
+                          # cada vez que se abre la ventana, nunca al cargar la app (#42)
       service.ts          # GET /api/ingestion/pending, POST /api/import (informe completo);
-                          # `readDoubtfulIds`: GET /api/movements?ownership=doubtful (#35)
+                          # `readDoubtfulIds`: GET /api/movements?ownership=doubtful (#35);
+                          # GET /api/last-imports y su comprobación (`parseLastImports`) (#42)
       outcome.ts, summary.ts, fileMessages.ts   # textos y titular, funciones puras (#13);
                           # `newDoubtfulLine` en summary.ts (#35)
       details.ts          # agrupa y recorta el detalle del informe, funciones puras (#14)
+      lastImports.ts      # textos y grupos por banco de la ventana de las últimas importaciones,
+                          # funciones puras (#42)
     review/               # feature #15: la cola de pendientes; feature #16: categorizar y confirmar
       components/         # MovementList, MovementRow, ReviewFilterBar, CategorySelect,
                           # ReviewTotals, ReviewPager, ReviewCountBadge (#15);
@@ -602,6 +609,12 @@ src/
 > `holdingTypeLabel` de `net-worth/issues.ts` para nombrar el tipo de producto
 > (#14). `net-worth` no conoce `import`. Si una tercera pieza hiciera falta en
 > las dos, se mueve a `shared/`.
+>
+> Desde la feature #42 `AppShell.vue` monta también `LastImportsButton`, justo
+> detrás de `ImportButton`, y `import/lastImports.ts` usa el mismo
+> `holdingTypeLabel` para el tipo de cada producto: el sentido sigue siendo
+> `import` → `net-worth`. La ventana tiene su propio store y no toca el de la
+> importación.
 
 > **Lo que gana cada inversión vive en `investments` (features #38, #39 y #40).** La #38
 > puso lo ganado por cada depósito como segunda petición del store de `net-worth`; la #39

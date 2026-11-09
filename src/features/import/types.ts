@@ -209,3 +209,42 @@ export type ImportFlow =
   | { step: 'reportUnreadable'; error: AppError }
 
 export type ImportStep = ImportFlow['step']
+
+// GET /api/last-imports (feature 42): up to when there is data and when each account and
+// each live product was last imported. `asOf` is checked but not shown.
+
+export type LastImportsProductType =
+  'fund' | 'etf' | 'managed_portfolio' | 'deposit' | 'savings_account'
+
+export interface DataGap {
+  from: DateOnly
+  to: DateOnly
+}
+
+export interface LastImportsAccount {
+  accountId: number
+  bank: string
+  alias: string
+  dataUntil: DateOnly | null
+  importedAt: DateOnly | null
+  expectedMonthly: boolean
+  gaps: DataGap[]
+}
+
+export interface LastImportsProduct {
+  productId: number
+  bank: string
+  name: string
+  type: LastImportsProductType
+  maturityDate: DateOnly | null
+  dataUntil: DateOnly | null
+  importedAt: DateOnly | null
+  expectedMonthly: boolean
+  gaps: DataGap[]
+}
+
+export interface LastImports {
+  asOf: DateOnly
+  accounts: LastImportsAccount[]
+  products: LastImportsProduct[]
+}

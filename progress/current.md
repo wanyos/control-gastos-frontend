@@ -10,6 +10,7 @@
   - Línea de contraste nueva en `src/assets/theme-dark.css` para la línea divisoria.
   - Tests nuevos en `src/shared/components/__tests__/AppSidebar.spec.ts`; ajustar `router.spec.ts` y los e2e que cuentan posiciones del menú.
 - **Cambio en curso (fuera de `feature_list.json`):** parte del frontend del cabo 37 (b): la casilla `Hide what does not count` manda `hideNotCounted=true` en vez de `excluded=none&transfer=none`. Implementado, pendiente de reviewer; informe en `progress/implementations/hide-not-counted-param.md`.
+- **Feature en curso (implementer):** 42 — `last-imports-popover`, lote A (único). Plan: T1 tipos y datos inventados; T2 service; T3 `lastImports.ts`; T4 store; T5 línea y panel; T6 botón; T7 `AppShell.vue`; T8 e2e; T9 `docs/architecture.md` y `docs/guia-de-uso.md`; T10 verificación.
 - **Nivel de consumo:** medio (todos los subagentes en `opus`).
 
 Lo que sigue vivo está en `docs/roadmap.md` (tabla «Cabos sueltos con dueño») y, para las

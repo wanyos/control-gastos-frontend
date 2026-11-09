@@ -5,6 +5,7 @@
       <AppTopBar>
         <template #actions>
           <ImportButton />
+          <LastImportsButton />
         </template>
       </AppTopBar>
       <main class="mx-auto w-full max-w-[var(--container-max)] flex-1 p-4 md:p-7">
@@ -18,6 +19,7 @@
 import { RouterView } from 'vue-router'
 
 import ImportButton from '@/features/import/components/ImportButton.vue'
+import LastImportsButton from '@/features/import/components/LastImportsButton.vue'
 
 import AppSidebar from './AppSidebar.vue'
 import AppTopBar from './AppTopBar.vue'

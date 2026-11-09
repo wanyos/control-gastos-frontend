@@ -2311,6 +2311,127 @@
           "comando": "grep -qF \"keeps the divider and hides the Manage title when the sidebar shows only icons\" src/shared/components/__tests__/AppSidebar.spec.ts && pnpm exec vitest run src/shared/components/__tests__/AppSidebar.spec.ts -t \"keeps the divider and hides the Manage title when the sidebar shows only icons\""
         }
       ]
+    },
+    {
+      "id": 42,
+      "name": "last-imports-popover",
+      "title": "Ver hasta cuándo hay datos y la última importación, junto al botón Import",
+      "sdd": true,
+      "status": "done",
+      "intent": {
+        "que_quiero": "Ver la fecha del último import, para saber de cuándo son los datos, en una ventana emergente junto al botón de importar: por cada cuenta y cada producto, hasta qué fecha hay datos, qué día se importó por última vez y si le faltan tramos. [Redactado por el leader a partir de la idea de mejora 1 (2026-10-06) y del mensaje del backend del 2026-11-08; aprobado por el humano sin cambios]",
+        "por_que": "«Por regla general haré un import con todos los archivos, pero me gustaría ver la fecha del último import.» Hoy no se enseña en ningún sitio (../docs/ideas-de-mejora.md, idea 1).",
+        "como_se_que_esta_bien": [
+          "Junto al botón Import de la barra de arriba hay un botón pequeño; al pulsarlo se abre una ventana emergente con las últimas importaciones, y se cierra al pulsar fuera o con Escape. [propuesto por el leader]",
+          "En la ventana veo una línea por cada cuenta y otra por cada producto vivo, agrupadas por banco, con hasta qué fecha hay datos y qué día se importó por última vez.",
+          "Si una cuenta o un producto tiene huecos (tramos sin datos), lo veo en su línea con las fechas de cada hueco, resaltado en ámbar. [propuesto por el leader]",
+          "Un producto que no se espera cada mes (un depósito con vencimiento) dice que no lleva archivo mensual, en vez de enseñar huecos o una fecha vacía. [propuesto por el leader]",
+          "Si una cuenta o un producto nunca se importó o no tiene datos, la línea lo dice con palabras; nunca una fecha inventada ni un cero.",
+          "Si la consulta falla, la ventana dice que no se pudo cargar y deja reintentar; si no hay cuentas ni productos, lo dice. [propuesto por el leader]",
+          "Textos en inglés, fechas como en el resto de la app, en claro y en oscuro, y pnpm type-check, lint, test:unit, build e ./init.sh en verde. [propuesto por el leader]: estándar del proyecto"
+        ],
+        "que_no_quiero": [
+          "Ninguna pantalla nueva ni entrada nueva en el menú: es una ventana emergente junto al botón Import. [propuesto por el leader]",
+          "Cambiar cómo funciona el botón Import ni su ventana de importación. [propuesto por el leader]",
+          "Productos cerrados o vencidos en la lista: el backend no los manda. [propuesto por el leader]"
+        ],
+        "delego_en_agente": [
+          "El icono y el texto exactos del botón y de cada línea, en inglés, con su traducción en la hoja de decisiones.",
+          "Cómo se ve la ventana en una pantalla estrecha."
+        ],
+        "respuestas_del_humano": [
+          "Del 2026-11-08 (vía el backend, feature 69): lo quiere ver en una ventana emergente junto al botón de importar.",
+          "Aprobó la feature tal como la redactó el leader, con hoja de decisiones (sdd: true).",
+          "Del 2026-11-09: aprobó la hoja de decisiones (specs/42-last-imports-popover/decisions.md) sin cambios."
+        ]
+      },
+      "acceptance": [
+        "Junto al botón Import de la barra de arriba hay un botón pequeño; al pulsarlo se abre una ventana emergente con las últimas importaciones, y se cierra al pulsar fuera o con Escape. [propuesto por el leader]",
+        "En la ventana veo una línea por cada cuenta y otra por cada producto vivo, agrupadas por banco, con hasta qué fecha hay datos y qué día se importó por última vez.",
+        "Si una cuenta o un producto tiene huecos (tramos sin datos), lo veo en su línea con las fechas de cada hueco, resaltado en ámbar. [propuesto por el leader]",
+        "Un producto que no se espera cada mes (un depósito con vencimiento) dice que no lleva archivo mensual, en vez de enseñar huecos o una fecha vacía. [propuesto por el leader]",
+        "Si una cuenta o un producto nunca se importó o no tiene datos, la línea lo dice con palabras; nunca una fecha inventada ni un cero.",
+        "Si la consulta falla, la ventana dice que no se pudo cargar y deja reintentar; si no hay cuentas ni productos, lo dice. [propuesto por el leader]",
+        "Textos en inglés, fechas como en el resto de la app, en claro y en oscuro, y pnpm type-check, lint, test:unit, build e ./init.sh en verde. [propuesto por el leader]: estándar del proyecto"
+      ],
+      "checks": [
+        {
+          "descripcion": "Junto al botón Import de la barra de arriba hay un botón pequeño; al pulsarlo se abre una ventana emergente con las últimas importaciones, y se cierra al pulsar fuera o con Escape. [propuesto por el leader]",
+          "comando": "grep -qF \"puts the last imports button right after the Import button in the topbar\" src/shared/components/__tests__/AppShell.spec.ts && pnpm exec vitest run src/shared/components/__tests__/AppShell.spec.ts -t \"puts the last imports button right after the Import button in the topbar\""
+        },
+        {
+          "descripcion": "Junto al botón Import de la barra de arriba hay un botón pequeño; al pulsarlo se abre una ventana emergente con las últimas importaciones, y se cierra al pulsar fuera o con Escape. [propuesto por el leader]",
+          "comando": "grep -qF \"opens the last imports window from the small button next to Import\" src/features/import/__tests__/LastImportsButton.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsButton.spec.ts -t \"opens the last imports window from the small button next to Import\""
+        },
+        {
+          "descripcion": "Junto al botón Import de la barra de arriba hay un botón pequeño; al pulsarlo se abre una ventana emergente con las últimas importaciones, y se cierra al pulsar fuera o con Escape. [propuesto por el leader]",
+          "comando": "grep -qF \"closes the last imports window on a click outside or on the button again\" src/features/import/__tests__/LastImportsButton.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsButton.spec.ts -t \"closes the last imports window on a click outside or on the button again\""
+        },
+        {
+          "descripcion": "Junto al botón Import de la barra de arriba hay un botón pequeño; al pulsarlo se abre una ventana emergente con las últimas importaciones, y se cierra al pulsar fuera o con Escape. [propuesto por el leader]",
+          "comando": "grep -qF \"closes the last imports window on Escape and leaves the focus on the button\" src/features/import/__tests__/LastImportsButton.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsButton.spec.ts -t \"closes the last imports window on Escape and leaves the focus on the button\""
+        },
+        {
+          "descripcion": "En la ventana veo una línea por cada cuenta y otra por cada producto vivo, agrupadas por banco, con hasta qué fecha hay datos y qué día se importó por última vez.",
+          "comando": "grep -qF \"shows one line per account and per product, grouped by bank, with data until and imported dates\" src/features/import/__tests__/LastImportsPanel.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsPanel.spec.ts -t \"shows one line per account and per product, grouped by bank, with data until and imported dates\""
+        },
+        {
+          "descripcion": "En la ventana veo una línea por cada cuenta y otra por cada producto vivo, agrupadas por banco, con hasta qué fecha hay datos y qué día se importó por última vez.",
+          "comando": "grep -qF \"groups the lines by bank, accounts first and then products\" src/features/import/__tests__/lastImports.spec.ts && pnpm exec vitest run src/features/import/__tests__/lastImports.spec.ts -t \"groups the lines by bank, accounts first and then products\""
+        },
+        {
+          "descripcion": "En la ventana veo una línea por cada cuenta y otra por cada producto vivo, agrupadas por banco, con hasta qué fecha hay datos y qué día se importó por última vez.",
+          "comando": "grep -qF \"opens the last imports next to Import and sees each account and product\" e2e/last-imports.spec.ts && pnpm exec playwright test e2e/last-imports.spec.ts --project=chromium -g \"opens the last imports next to Import and sees each account and product\""
+        },
+        {
+          "descripcion": "Si una cuenta o un producto tiene huecos (tramos sin datos), lo veo en su línea con las fechas de cada hueco, resaltado en ámbar. [propuesto por el leader]",
+          "comando": "grep -qF \"shows each gap with its dates, in amber\" src/features/import/__tests__/LastImportsPanel.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsPanel.spec.ts -t \"shows each gap with its dates, in amber\""
+        },
+        {
+          "descripcion": "Si una cuenta o un producto tiene huecos (tramos sin datos), lo veo en su línea con las fechas de cada hueco, resaltado en ámbar. [propuesto por el leader]",
+          "comando": "grep -qF \"writes one missing line per gap with its dates\" src/features/import/__tests__/lastImports.spec.ts && pnpm exec vitest run src/features/import/__tests__/lastImports.spec.ts -t \"writes one missing line per gap with its dates\""
+        },
+        {
+          "descripcion": "Un producto que no se espera cada mes (un depósito con vencimiento) dice que no lleva archivo mensual, en vez de enseñar huecos o una fecha vacía. [propuesto por el leader]",
+          "comando": "grep -qF \"says a product has no monthly file instead of showing gaps or an empty date\" src/features/import/__tests__/LastImportsPanel.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsPanel.spec.ts -t \"says a product has no monthly file instead of showing gaps or an empty date\""
+        },
+        {
+          "descripcion": "Si una cuenta o un producto nunca se importó o no tiene datos, la línea lo dice con palabras; nunca una fecha inventada ni un cero.",
+          "comando": "grep -qF \"says in words when there is no data or it was never imported, never a date or a zero\" src/features/import/__tests__/LastImportsPanel.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsPanel.spec.ts -t \"says in words when there is no data or it was never imported, never a date or a zero\""
+        },
+        {
+          "descripcion": "Si una cuenta o un producto nunca se importó o no tiene datos, la línea lo dice con palabras; nunca una fecha inventada ni un cero.",
+          "comando": "grep -qF \"says no data yet and never imported in words, never a date or a zero\" src/features/import/__tests__/lastImports.spec.ts && pnpm exec vitest run src/features/import/__tests__/lastImports.spec.ts -t \"says no data yet and never imported in words, never a date or a zero\""
+        },
+        {
+          "descripcion": "Si la consulta falla, la ventana dice que no se pudo cargar y deja reintentar; si no hay cuentas ni productos, lo dice. [propuesto por el leader]",
+          "comando": "grep -qF \"says the last imports could not be loaded and offers Try again\" src/features/import/__tests__/LastImportsPanel.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsPanel.spec.ts -t \"says the last imports could not be loaded and offers Try again\""
+        },
+        {
+          "descripcion": "Si la consulta falla, la ventana dice que no se pudo cargar y deja reintentar; si no hay cuentas ni productos, lo dice. [propuesto por el leader]",
+          "comando": "grep -qF \"asks the last imports again on Try again\" src/features/import/__tests__/LastImportsButton.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsButton.spec.ts -t \"asks the last imports again on Try again\""
+        },
+        {
+          "descripcion": "Si la consulta falla, la ventana dice que no se pudo cargar y deja reintentar; si no hay cuentas ni productos, lo dice. [propuesto por el leader]",
+          "comando": "grep -qF \"says there are no accounts or products\" src/features/import/__tests__/LastImportsPanel.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsPanel.spec.ts -t \"says there are no accounts or products\""
+        },
+        {
+          "descripcion": "Textos en inglés, fechas como en el resto de la app, en claro y en oscuro, y pnpm type-check, lint, test:unit, build e ./init.sh en verde. [propuesto por el leader]: estándar del proyecto",
+          "comando": "pnpm type-check && pnpm lint:oxlint:check && pnpm format:check && pnpm test:unit && pnpm build-only && ./init.sh"
+        },
+        {
+          "descripcion": "(añadido) Los datos se piden cada vez que se abre la ventana, y nunca al cargar la aplicación.",
+          "comando": "grep -qF \"asks the last imports once each time the window opens, never on mount\" src/features/import/__tests__/LastImportsButton.spec.ts && pnpm exec vitest run src/features/import/__tests__/LastImportsButton.spec.ts -t \"asks the last imports once each time the window opens, never on mount\""
+        },
+        {
+          "descripcion": "(añadido) Una respuesta que no cumple el contrato se trata como un fallo de la consulta.",
+          "comando": "grep -qF \"rejects a last imports response that does not match the contract\" src/features/import/__tests__/service.spec.ts && pnpm exec vitest run src/features/import/__tests__/service.spec.ts -t \"rejects a last imports response that does not match the contract\""
+        },
+        {
+          "descripcion": "(añadido) En una pantalla estrecha la ventana cabe entera a lo ancho.",
+          "comando": "grep -qF \"keeps the last imports window inside a narrow screen\" e2e/last-imports.spec.ts && pnpm exec playwright test e2e/last-imports.spec.ts --project=chromium -g \"keeps the last imports window inside a narrow screen\""
+        }
+      ]
     }
   ]
 }

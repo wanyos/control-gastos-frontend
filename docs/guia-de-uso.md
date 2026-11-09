@@ -68,6 +68,7 @@ pantalla tiene datos. Cada una lo dice a su manera:
 | `Expenses by category` (desde la feature 37) | `Something went wrong loading your spending.` con `Try again`. |
 | `My accounts` (desde la feature 36) | En lugar de la tabla, `Something went wrong loading your accounts.` con `Try again`, y en el bloque `Forms of your name`, `Something went wrong loading the forms of your name.` con su propio `Try again`. |
 | Botón `Import` | No sale el aviso de archivos nuevos. Al pulsarlo: `Couldn't reach the server` y `Nothing has been imported.` |
+| Botón pequeño del calendario, junto a `Import` (desde la feature 42) | Al pulsarlo, la ventana `Last imports` dice `Couldn't load the last imports.` con `Try again`. |
 
 En algunos casos el texto puede ser `Couldn't reach the server.` en lugar de
 `Something went wrong…`. Significa lo mismo: arranca el backend y pulsa
@@ -87,7 +88,9 @@ En algunos casos el texto puede ser `Couldn't reach the server.` en lugar de
   puede salir un número (sección 5) y, desde la feature 35, otro junto a
   `Transfers` (sección 7).
 - **La barra de arriba** enseña el nombre de la pantalla y, a la derecha, el
-  botón `Import`. Está en todas las pantallas.
+  botón `Import` y, desde la feature 42, justo a su derecha un botón pequeño
+  con un calendario (`Last imports` al pasar el ratón). Está en todas las
+  pantallas.
 - **Importes, fechas y conceptos no se pueden editar desde ninguna pantalla.**
   Son lo que dijo el banco. Lo único que la aplicación escribe sobre un
   movimiento es: su categoría, si está pendiente o confirmado, si cuenta o no
@@ -111,6 +114,7 @@ En algunos casos el texto puede ser `Couldn't reach the server.` en lugar de
 | `Transfers` | Los traspasos entre tus cuentas que la aplicación tiene enlazados de dos en dos. Desde la feature 35, también los movimientos dudosos de dinero propio: los que solo nombran el banco de una de tus cuentas, para que digas si son tuyos | **Escribe**: enlaza y desenlaza dos movimientos, y guarda tu respuesta a un movimiento dudoso (`It's mine` o `Not mine`) |
 | `My accounts` | La tabla de tus cuentas y productos, de cualquier banco, con los textos con los que aparece cada una en los conceptos, y las formas de tu nombre. Desde la feature 36 | **Escribe**: da de alta y cambia filas de la tabla de tus cuentas y las formas de tu nombre; no borra |
 | Botón `Import` (barra superior) | Trae los archivos nuevos de Google Drive. Desde la feature 35, el informe dice además cuántos movimientos dudosos de dinero propio nuevos trajo | **Escribe**: crea movimientos, y puede crear cuentas y productos. No se deshace desde la aplicación |
+| Botón pequeño del calendario, junto a `Import` (barra superior) | Abre la ventana `Last imports`: por cada cuenta y cada producto vivo, hasta qué fecha hay datos, qué día se importó por última vez y qué tramos le faltan. Desde la feature 42 | Solo mira |
 
 ---
 
@@ -1725,6 +1729,39 @@ archivos nuevos, a su lado sale un aviso con cuántos son.
 
     **Nuevo desde la feature 35, sin probar en tu primera revisión:** el número
     junto a `Transfers` también se pone al día al terminar la importación.
+
+### Qué probar — la ventana `Last imports` (solo mira)
+
+**Nuevo desde la feature 42, sin probar en tu primera revisión.** El botón
+pequeño con un calendario, justo a la derecha de `Import`, abre una ventana con
+las últimas importaciones. No importa nada ni cambia nada: solo mira.
+
+1. Pasa el ratón por encima del botón. **Debes ver** `Last imports`.
+
+2. Púlsalo. **Debes ver**, debajo del botón, la ventana `Last imports` y, un
+   instante, `Loading…`. Los datos se piden cada vez que la abres, así que tras
+   importar salen al día.
+
+3. **Debes ver** los bancos en orden alfabético y, dentro de cada uno, primero
+   las cuentas y después los productos. Cada línea lleva el nombre (en un
+   producto, también su tipo: `Fund`, `Interest account`…) y debajo algo como
+   `Data until 15 Oct 2026 · Imported 2 Nov 2026`. Comprueba que las fechas
+   cuadran con lo que recuerdas haber importado.
+
+4. Si a una cuenta o a un producto le faltan tramos, **debes ver** debajo de su
+   línea, en ámbar, uno por renglón: `Missing 1 Sept 2026 – 30 Sept 2026`.
+
+5. Un depósito con vencimiento dice `No monthly file · Matures on …` en lugar
+   de la fecha de datos. Una cuenta sin movimientos dice `No data yet`, y una
+   que nunca se importó, `Never imported`.
+
+6. Pulsa fuera de la ventana: se cierra. Ábrela otra vez y pulsa `Escape`: se
+   cierra y el botón queda marcado para el teclado. Volver a pulsar el botón
+   también la cierra.
+
+7. En una ventana estrecha del navegador (menos de 768 px de ancho), la ventana
+   ocupa todo el ancho bajo la barra de arriba, con un margen pequeño a cada
+   lado, y si es muy larga se desplaza por dentro.
 
 ### Qué escribe y cómo se deshace
 

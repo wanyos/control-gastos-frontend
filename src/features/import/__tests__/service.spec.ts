@@ -3,9 +3,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ApiError, API_HTTP, API_NETWORK, ValidationError } from '@/shared/errors'
 
 import {
+  getLastImports,
   getPendingFiles,
   isDriveError,
   parseImportReport,
+  parseLastImports,
   parsePendingFiles,
   runImport,
 } from '../service'
@@ -23,6 +25,7 @@ import {
   STATEMENT_MISSING_ACCOUNT,
   jsonResponse,
 } from './fixtures'
+import { lastImports } from './lastImportsFixtures'
 
 const requestOf = (spy: ReturnType<typeof vi.spyOn>, index = 0) => {
   const [url, init] = spy.mock.calls[index] as [URL, RequestInit | undefined]
@@ -373,6 +376,67 @@ describe('import service', () => {
       const error: unknown = await getPendingFiles().catch((e: unknown) => e)
 
       expect(isDriveError(error)).toBe(true)
+    })
+  })
+  // Feature 42: the last imports window (R3, R12).
+  describe('getLastImports', () => {
+    it('maps every field of the last imports contract example', async () => {
+      const raw = lastImports()
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(raw))
+
+      const result = await getLastImports()
+
+      // Every field kept as it came, nulls included; nothing added or dropped.
+      expect(result).toEqual(raw)
+      expect(result.accounts[1]?.dataUntil).toBeNull()
+      expect(result.products[2]?.maturityDate).toBe('2027-05-20')
+      expect(result.products[1]?.gaps).toEqual([
+        { from: '2026-03-01', to: '2026-04-30' },
+        { from: '2026-09-01', to: '2026-09-30' },
+      ])
+    })
+
+    it('asks the last imports path with no method, body or query', async () => {
+      const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(lastImports()))
+
+      await getLastImports()
+
+      expect(spy).toHaveBeenCalledTimes(1)
+      const { url, init } = requestOf(spy)
+      const parsed = new URL(url)
+      expect(parsed.pathname).toBe('/api/last-imports')
+      expect(parsed.search).toBe('')
+      expect(init?.method).toBeUndefined()
+      expect(init?.body).toBeUndefined()
+    })
+
+    it('rejects a last imports response that does not match the contract', async () => {
+      const withProduct = (patch: Record<string, unknown>) => {
+        const raw = lastImports()
+        return { ...raw, products: [{ ...raw.products[0], ...patch }] }
+      }
+      const withAccount = (patch: Record<string, unknown>) => {
+        const raw = lastImports()
+        return { ...raw, accounts: [{ ...raw.accounts[0], ...patch }] }
+      }
+
+      expect(() => parseLastImports(withProduct({ type: 'crypto' }))).toThrow(
+        'GET /api/last-imports: products[0].type is not one of fund | etf | managed_portfolio | deposit | savings_account',
+      )
+      expect(() => parseLastImports(withAccount({ dataUntil: '15/10/2026' }))).toThrow(
+        'GET /api/last-imports: accounts[0].dataUntil is not a YYYY-MM-DD date',
+      )
+      expect(() =>
+        parseLastImports(withProduct({ gaps: [{ from: '2026-09-01', to: '2026-9-30' }] })),
+      ).toThrow('GET /api/last-imports: products[0].gaps[0].to is not a YYYY-MM-DD date')
+      expect(() => parseLastImports(withAccount({ gaps: {} }))).toThrow(
+        'GET /api/last-imports: accounts[0].gaps is not an array',
+      )
+      expect(() => parseLastImports({ ...lastImports(), products: null })).toThrow(ValidationError)
+
+      // Through the request too: the caller gets a ValidationError, as with a failure.
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(withProduct({ type: 'crypto' })))
+      await expect(getLastImports()).rejects.toBeInstanceOf(ValidationError)
     })
   })
 })
