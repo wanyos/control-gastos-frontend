@@ -208,8 +208,6 @@ export type ImportFlow =
   | { step: 'importFailed'; kind: FailureKind; error: AppError }
   | { step: 'reportUnreadable'; error: AppError }
 
-export type ImportStep = ImportFlow['step']
-
 // GET /api/last-imports (feature 42): up to when there is data and when each account and
 // each live product was last imported. `asOf` is checked but not shown.
 

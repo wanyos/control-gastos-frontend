@@ -31,7 +31,7 @@
 
 ## Framework / Runtime
 
-- **Vue 3** `^3.5.44` — SFC (`.vue`) con Composition API. `jsx: preserve` /
+- **Vue 3** `^3.5.46` — SFC (`.vue`) con Composition API. `jsx: preserve` /
   `jsxImportSource: vue` habilitados por si se usa TSX.
 - **Runtime Node** — `engines`: `^22.22.2 || ^24.15.0 || >=26.0.0`. En desarrollo todo
   corre sobre Vite; no hay servidor propio (el backend es un proyecto hermano).
@@ -73,8 +73,8 @@
   con config inyectada + cliente `http` por defecto ligado a `appConfig`;
   normaliza fallos HTTP/red a `ApiError`.
 - **Estilos:** **Tailwind CSS v4** (utility-first) — instalado en la feature #3
-  (2026-07-10). Versiones exactas (lockfile): `tailwindcss` **4.3.3** +
-  `@tailwindcss/vite` **4.3.3** (rango `^4.3.3` en `package.json`, dev deps).
+  (2026-07-10). Versiones exactas (lockfile): `tailwindcss` **4.3.5** +
+  `@tailwindcss/vite` **4.3.5** (rango `^4.3.5` en `package.json`, dev deps).
   Configuración según la doc oficial de v4: plugin `tailwindcss()` registrado en
   `vite.config.ts` y CSS global `src/assets/main.css` con `@import 'tailwindcss'`,
   cargada como primera import de `src/main.ts`. **Sin** `tailwind.config.js` ni
@@ -83,7 +83,7 @@
   Los valores del theme (colores, tipografía, radios, sombras) los aporta el
   design system: ver *Design system y tokens* más abajo. Qué ficheros mira
   Tailwind para decidir qué CSS emite: ver *Qué ficheros escanea Tailwind*.
-- **Test utils:** `@vue/test-utils` `^2.5.1`.
+- **Test utils:** `@vue/test-utils` `^2.6.0`.
 
 ## Design system y tokens
 
@@ -285,7 +285,7 @@ feature #8; ver *Iconos (Lucide)*.
 > Feature #8 (`app-shell`, 2026-09-12). **Dependencia nueva aprobada** para esta
 > feature.
 
-- **Paquete:** `@lucide/vue` **1.66.0** (rango `^1.66.0` en `dependencies`; es
+- **Paquete:** `@lucide/vue` **1.83.0** (rango `^1.83.0` en `dependencies`; es
   código de runtime). Peer: `vue >=3.0.1`.
 - **Por qué este paquete y no otro:**
   - Es el paquete **oficial** de Lucide para Vue. `lucide-vue-next`, el nombre
@@ -343,11 +343,11 @@ feature #8; ver *Iconos (Lucide)*.
 
 ## Build / Dev tooling
 
-- **Bundler / build tool:** Vite `^8.3.5` con `@vitejs/plugin-vue` `^6.0.10` y
+- **Bundler / build tool:** Vite `^8.4.0` con `@vitejs/plugin-vue` `^6.0.11` y
   `@tailwindcss/vite`. **Sin `vite-plugin-vue-devtools`** desde la feature #12
   (decisión del humano): ya no aparece el botón flotante de Vue DevTools en
   `pnpm dev`. Para inspeccionar componentes o stores sigue valiendo la extensión
-  de navegador Vue.js devtools (ver `README.md`).
+  de navegador Vue.js devtools.
 - **Gestor de paquetes:** **pnpm** 11 (`pnpm-lock.yaml`). **No hay
   `pnpm-workspace.yaml`**: solo contenía exclusiones de `minimumReleaseAge` y se
   retiró al quedar todas obsoletas (feature #12; ver *Mantenimiento de
@@ -371,7 +371,7 @@ feature #8; ver *Iconos (Lucide)*.
 
 > Tarea de higiene, 2026-09-23. Sin dependencias nuevas.
 
-**Prettier** `3.9.10`, configurado en `.prettierrc.json`: `semi: false`,
+**Prettier** `3.10.1`, configurado en `.prettierrc.json`: `semi: false`,
 `singleQuote: true`, **`printWidth: 100`**. Se invoca con `--experimental-cli`.
 
 `pnpm format` va por **lista de rutas explícita**, no por `.` :
@@ -405,7 +405,7 @@ prettier --write --experimental-cli src/ e2e/ "*.config.ts" env.d.ts index.html 
 
 > Feature #12 (`dependency-cleanup-and-upgrade`, 2026-09-13). Decisión del
 > humano: **ESLint y todo su ecosistema se retiraron**; el único linter es
-> **oxlint** `~1.90.0`. `pnpm lint` = `run-s "lint:*"` → `oxlint . --fix`.
+> **oxlint** `~1.95.0`. `pnpm lint` = `run-s "lint:*"` → `oxlint . --fix`.
 
 **Dos entradas: una arregla, otra comprueba** (higiene 2026-09-30).
 `pnpm lint` lleva `--fix` y **modifica archivos**: perfecto mientras trabajas,
@@ -466,7 +466,7 @@ Configuración en `.oxlintrc.json`:
 
 ## Testing
 
-- **Unitarios:** **Vitest** `^5.0.5`, entorno `jsdom` `^30.1.3`, con
+- **Unitarios:** **Vitest** `^5.1.2`, entorno `jsdom` `^31.0.1`, con
   `@vue/test-utils`. El requisito de Node del proyecto lo marca **jsdom**, que
   es más estricto que Vite o Vue: ver *Restricciones / decisiones de versionado*.
   - Comando: `pnpm test:unit`.
@@ -477,7 +477,7 @@ Configuración en `.oxlintrc.json`:
     Antes los globals del DOM (`HTMLElement`, `location`…) llegaban de rebote por
     `@types/jsdom`; al quitarlo (feature #12) se declaran explícitamente. Ningún
     test usa la API de `jsdom` (`new JSDOM(...)`): el entorno lo monta Vitest.
-- **E2E:** **Playwright** `^1.64.1`. Tras subir de versión hay que refrescar los
+- **E2E:** **Playwright** `^1.65.1`. Tras subir de versión hay que refrescar los
   navegadores con `npx playwright install`; los binarios van atados a la versión.
   - Comando: `pnpm test:e2e`.
   - Ubicación: `e2e/`.
@@ -642,7 +642,8 @@ de seguridad aborta cualquier `/api` no prevista, así que **nunca** llega un
 ## Restricciones / decisiones de versionado
 
 - **Node bloqueado** a `^22.22.2 || ^24.15.0 || >=26.0.0` (campo `engines`).
-  Ese suelo **no es arbitrario: lo dicta `jsdom` 30**, que es la dependencia más
+  Ese suelo **no es arbitrario: lo dicta `jsdom`** (30, y la 31 desde el
+  2026-11-21 pide exactamente el mismo rango), que es la dependencia más
   exigente del stack. Se subió el 2026-08-03 al actualizar jsdom, para que quien
   esté por debajo falle al instalar con un mensaje claro en vez de reventar a
   mitad de los tests. Si algún día se baja jsdom, este rango puede relajarse.
@@ -662,11 +663,17 @@ de seguridad aborta cualquier `/api` no prevista, así que **nunca** llega un
 
 ## Mantenimiento de dependencias
 
-> Última pasada: **2026-11-01**, tarea de mantenimiento (no es una feature): se
-> subieron `@lucide/vue` 1.66.0, `@types/node` 26.6.6 y `vue-tsc` 3.3.14, y se
-> volvió a probar TypeScript 7, que sigue sin entrar.
-> Informe completo: `progress/implementations/dependency-upgrade-2026-11-01.md`.
-> Pasadas anteriores: 2026-10-28 (`progress/implementations/dependency-upgrade-2026-10-28.md`),
+> Última pasada: **2026-11-30**, tarea de mantenimiento (no es una feature), hecha
+> encima de la del 2026-11-21 sin commit entre medias: se subieron siete paquetes
+> menores y de parche (Vue 3.5.46, Vite 8.4.0, Vitest 5.1.2, oxlint 1.95.0,
+> `@lucide/vue` 1.83.0, `npm-run-all2` 9.1.0, `@types/node` 26.6.11).
+> **`vue-router` sigue en 5.4.0**: la 5.5.3 rompe el mismo e2e que la 5.5.1 (ver
+> «Otras trampas conocidas»). TypeScript 7 se volvió a probar y sigue sin entrar.
+> Informe completo: `progress/implementations/dependency-upgrade-2026-11-30.md`.
+> Pasadas anteriores: 2026-11-21 (`progress/implementations/dependency-upgrade-2026-11-21.md`:
+> doce menores y de parche, `jsdom` 31.0.1 mayor),
+> 2026-11-01 (`progress/implementations/dependency-upgrade-2026-11-01.md`),
+> 2026-10-28 (`progress/implementations/dependency-upgrade-2026-10-28.md`),
 > 2026-10-04 (`progress/implementations/dependency-upgrade-2026-10.md`)
 > y 2026-09-13, feature #12 (`dependency-cleanup-and-upgrade`), informe en
 > `progress/implementations/dependency-cleanup-and-upgrade.md`.
@@ -693,6 +700,43 @@ propio paso de tipos (`npx tsc --noEmit --incremental`) no comprueba ningún
 archivo en este proyecto. Lo que sigue **sin** cubrir es `pnpm build`: en una
 actualización de dependencias hay que lanzarlo a mano. Ver la tabla completa en
 `docs/verification.md` → *Qué comprueba la puerta*.
+
+### Lo que subió por debajo en la pasada del 2026-11-30
+
+Comparando las claves de `packages:` del lockfile antes y después (**256 → 254**).
+Ninguna versión mayor de dependencias indirectas:
+
+- `vite` 8.4.0 sube `rolldown` 1.2.19 → **1.3.4** (y `@oxc-project/types`
+  0.156.0 → 0.160.0) y trae `napi-windows-process-start-time` 0.1.0. Con
+  `rolldown` 1.3.4 el binario opcional `@rolldown/binding-wasm32-wasi` sigue, pero
+  **salen** `@napi-rs/wasm-runtime`, los tres `@emnapi/*` (los `2.0.0-beta.2` que
+  entraron el 2026-11-21), `@tybys/wasm-util` y `tslib`.
+- `npm-run-all2` 9.1.0 trae `argsclopts` 1.1.1 y deja de usar `ansi-styles` 7 y
+  `memorystream`.
+- `vue` 3.5.46 trae su `@vue/compiler-sfc` y `@vue/compiler-ssr` 3.5.46, con
+  `postcss` 8.5.34 y `source-map-js` 1.2.4 **al lado** de las 8.5.32 y 1.2.2, y
+  `csstype` 3.2.4. Las 3.5.45 de `@vue/compiler-*` siguen: las piden
+  `@vue-macros/common` (de `vue-router` 5.4.0), `vue-tsc` 3.3.14 y
+  `@vue/test-utils` 2.6.0 (`pnpm why @vue/compiler-dom`).
+
+### Lo que subió por debajo en la pasada del 2026-11-21
+
+Comparando las claves de `packages:` del lockfile antes y después (**277 → 256**).
+Dos versiones mayores de dependencias indirectas, ninguna del build de producción:
+
+- `jsdom` 31 cambia su motor de CSS por uno propio: **salen** `@asamuzakjp/css-color`,
+  `@asamuzakjp/dom-selector`, `@bramus/specificity`, los seis `@csstools/*`,
+  `css-tree`, `mdn-data`, `bidi-js` y `require-from-string`; **entran** `bcp-47`,
+  `bcp-47-match`, `is-alphabetical`, `is-alphanumerical`, `is-decimal` y
+  `parse5-parser-stream`. `parse5` sube a 8.1.1 y con él `entities` **8 → 9**
+  (la 7 sigue para el compilador de Vue).
+- `rolldown` 1.2.19 (lo traen Vite 8.3.8 y `unplugin` 3.7.0) declara un binario
+  opcional para WebAssembly, `@rolldown/binding-wasm32-wasi`, con
+  `@napi-rs/wasm-runtime` 1.2.6, `@emnapi/core` y `@emnapi/runtime`
+  **2.0.0-beta.2**, `@emnapi/wasi-threads` 2.2.0, `@tybys/wasm-util` y `tslib`.
+  Solo se instala en máquinas `wasm32`; en Windows x64 no está en `node_modules`.
+- Sale la copia duplicada de `lightningcss` 1.32.0 (queda la 1.33.0) y la de
+  `source-map-js` 1.2.1 (queda la 1.2.2).
 
 ### Lo que subió por debajo en la pasada del 2026-11-01
 
@@ -746,9 +790,10 @@ y `typescript` se queda en `~6.0.3` (la última 6.0.x publicada):
    `version` y rutas `unstable/*` (`unstable/sync`, `unstable/ast`…); ya no hay
    `typescript/lib/*` ni la API JS clásica.
 2. **`vue-tsc` depende de esa API y no arranca.** Comprobado por última vez el
-   **2026-11-01** con `vue-tsc` **3.3.14** (la última ese día) y `typescript`
-   `7.0.2`, instalados en el propio repo; antes, el 2026-10-28 con `vue-tsc`
-   3.3.13 y el 2026-10-04 con `vue-tsc` 3.3.12. Las tres veces `pnpm type-check`
+   **2026-11-30** con `vue-tsc` **3.3.14** (sigue siendo la última publicada:
+   no ha salido ninguna desde el 2026-10-29) y `typescript` `7.0.2`, instalados
+   en el propio repo; antes, el 2026-11-21 y el 2026-11-01 con la misma `vue-tsc`
+   3.3.14, el 2026-10-28 con 3.3.13 y el 2026-10-04 con 3.3.12. Las cinco veces `pnpm type-check`
    termina con exit 1 y este error, antes de comprobar ningún archivo:
 
    ```
@@ -785,9 +830,23 @@ y `typescript` se queda en `~6.0.3` (la última 6.0.x publicada):
    `@volar/typescript` 2.4.30 y `@volar/language-service` 2.4.30). Es decir, la
    serie 3 de `vue-tsc` declara ahora por escrito que no admite TypeScript 7.
 
-Tras las pruebas del 2026-10-04, del 2026-10-28 y del 2026-11-01 se volvió a
-`typescript` `~6.0.3` (la última 6.0.x publicada) y los tres comandos quedaron
-otra vez en exit 0.
+   **Prueba del 2026-11-21**, con TypeScript 7.0.2 y `vue-tsc` 3.3.14 (la misma
+   combinación, porque no ha salido ninguna `vue-tsc` nueva): `pnpm add` vuelve a
+   avisar de peers (`✕ unmet peer typescript`, `Wanted: <7`), `pnpm peers check`
+   sale con 1 y `pnpm type-check` sale con 1 con el mismo
+   `ERR_PACKAGE_PATH_NOT_EXPORTED`. Esta vez solo se lanzó `pnpm type-check`;
+   `pnpm build` y `./init.sh` no se repitieron con la 7 instalada.
+
+   **Prueba del 2026-11-30**, otra vez con TypeScript 7.0.2 y `vue-tsc` 3.3.14:
+   `pnpm add` avisa de peers igual, `pnpm peers check` sale con 1 (`Wanted: <7`
+   por `@volar/typescript` y `@volar/language-service` 2.4.30), `pnpm type-check`
+   sale con 1 con el mismo `ERR_PACKAGE_PATH_NOT_EXPORTED` y `pnpm build` sale
+   con 1 (`ERROR: "type-check" exited with 1.`). `./init.sh` no se repitió con la
+   7 instalada.
+
+Tras las pruebas del 2026-10-04, del 2026-10-28, del 2026-11-01, del 2026-11-21 y
+del 2026-11-30 se volvió a `typescript` `~6.0.3` (la última 6.0.x publicada) y los comandos
+quedaron otra vez en exit 0.
 
 **El camino que hay (investigado el 2026-11-01; detalle, fuentes y opciones en
 `progress/implementations/dependency-upgrade-2026-11-01.md` → «TypeScript 7:
@@ -804,6 +863,20 @@ opciones»):**
   (2026-10-20). El plan de TypeScript 7.1 (microsoft/TypeScript#63703) pone la RC
   el 2026-11-10 y la estable el **2026-11-24**; la beta salió dos semanas más tarde
   de lo previsto.
+- Estado el 2026-11-21 (`pnpm view … dist-tags`): `typescript` sigue con
+  `latest 7.0.2` y `beta 7.1.0-beta`; **no hay RC de la 7.1** (la prevista para
+  el 2026-11-10 no ha salido), solo `next 7.1.0-dev.20261120.1`.
+  `@vue/content-mapper` y `@vue/language-core` van por `4.0.0-alpha.3` (la de
+  `@vue/content-mapper`, publicada el 2026-11-01; el `latest` de `@vue/content-mapper` sigue apuntando
+  a `4.0.0-alpha.0`). `vue-tsc` sigue en `latest 3.3.14`. Ninguna de las dos
+  condiciones de «Cuándo reintentarlo» se cumple.
+- Estado el 2026-11-30 (`pnpm view … dist-tags` y `time`): `typescript` sigue con
+  `latest 7.0.2` y `beta 7.1.0-beta`; **no hay 7.1.0 estable** (prevista el
+  2026-11-24) **ni RC** (no hay ninguna `7.1.0-rc` en la lista de versiones), solo
+  `next 7.1.0-dev.20261129.1`. `@vue/content-mapper` y `@vue/language-core` van
+  por `4.0.0-alpha.5` (publicada el 2026-11-30T01:30Z; la `alpha.4`, el
+  2026-11-29); el `latest` de `@vue/content-mapper` sigue en `4.0.0-alpha.0` y
+  `vue-tsc` en `latest 3.3.14`. Ninguna de las dos condiciones se cumple.
 - Probado el 2026-11-01 en una **copia del proyecto fuera del repo** (no en el
   repo): con TypeScript 7.1.0-beta y `@vue/content-mapper` 4.0.0-alpha.2, `tsc -b
   --runExternalCode` sí revisa los `.vue` (detecta un error metido a propósito en
@@ -859,6 +932,43 @@ ofreciendo la 7: es esperado, no es un despiste.
   En la pasada siguiente ya cumplirán la antigüedad. (Así fue: el 2026-11-01
   `pnpm outdated` ya daba 26.6.6 y 1.66.0, y las tres de esa pasada, la más
   reciente `@lucide/vue` 1.66.0 del 2026-10-31, entraron sin excepción.)
+  El 2026-11-21 pasó otra vez: `vue` 3.5.46 se había publicado el día anterior
+  (2026-11-20T08:21Z) y `pnpm outdated` daba 3.5.45; se subió a 3.5.45.
+  El 2026-11-30, igual con `@lucide/vue`: la 1.84.0 se había publicado el día
+  anterior (2026-11-29T06:12Z) y `pnpm outdated` daba 1.83.0; se subió a 1.83.0.
+  (La 3.5.46 de `vue` entró ese día sin excepción.)
+- **`vue-router` 5.5 escribe en `sessionStorage`** (pasada del 2026-11-21; se
+  quedó en 5.4.0). Desde la 5.5.0 guarda las posiciones de desplazamiento en
+  `sessionStorage`, bajo la clave `vue-router:scroll`, y la reescribe en la primera
+  navegación y en cada `push`/`replace` aunque el router no tenga
+  `scrollBehavior` (este no lo tiene): leído en su `dist/` (`persistScrollPositions`,
+  llamada desde `getSavedScrollPosition` e `invalidateScrollPositions`). La 5.4.0
+  no usaba `sessionStorage` fuera de su parte `experimental`. Con 5.5.1, el e2e
+  `category-rules.spec.ts:793` («the result of applying looks the same on Rules
+  and on Review…») falla siempre (5 de 5) en la línea 842, que exige
+  `sessionStorage.length === 0`: recibe 1. Con `vue-router` 5.4.0 y todo lo demás
+  igual, 5 de 5 en verde. **El 2026-11-30, con la 5.5.3, lo mismo**: el código
+  sigue en su `dist/` (`grep -rlE "vue-router:scroll|persistScrollPositions"`
+  lo encuentra en siete archivos) y la prueba falla 5 de 5 en la línea 842 con
+  `"session": 1`; con la 5.4.0, 5 de 5 en verde. Para subirla hay que decidir antes qué debe comprobar
+  esa línea del test (si basta con que la app no guarde nada suyo, ignorando la
+  clave del router); eso es un cambio de test, no de versión.
+- **`@vue/test-utils` 2.6.0 ya no hace profundamente reactivas las props**
+  (pasada del 2026-11-21). Un objeto o array pasado como prop y mutado después en
+  el test ya no repinta el componente: hay que envolverlo en `reactive()` antes de
+  montar o pasar un valor nuevo con `setProps`. Los 2.202 tests de hoy pasan con
+  ella; afecta a los que se escriban a partir de ahora.
+- **`./init.sh` reutiliza cualquier servidor que ya esté en el puerto 5173.**
+  `playwright.config.ts` tiene `reuseExistingServer` fuera de CI; si otro
+  proyecto tiene su `vite` levantado en ese puerto, el e2e se ejecuta contra esa
+  otra aplicación y fallan todas las pruebas (el 2026-11-21: 95 de 95, con la
+  página de otro proyecto en la captura). Antes de culpar a la subida, mirar
+  quién escucha en el 5173 (`netstat -ano | grep LISTENING | grep :5173`).
+- **Sin navegadores de Playwright, `./init.sh` se salta el e2e y sale con 0**
+  (solo un `[WARN] Navegadores de Playwright no encontrados`). El 2026-11-21 la
+  carpeta de navegadores estaba vacía antes de tocar nada; hubo que instalar
+  chromium para que la línea base incluyera el e2e. Mirar ese aviso en la salida
+  de cada `./init.sh` de una pasada.
 - **El e2e de chromium falló a veces por dos pruebas.**
   - `category-rules.spec.ts:779` (ahora `:793`, cabo 41 de `docs/roadmap.md`),
     **arreglada el 2026-11-04**: un color de fondo que difería en 1
