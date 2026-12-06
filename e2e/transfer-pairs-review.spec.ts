@@ -324,10 +324,11 @@ test('reaches the screen from the sidebar and sees every pair, only the fine lab
 
   await page.goto('/')
   const entries = page.locator('nav a')
-  // Since feature 41 Transfers is in the Manage group: Review, Transfers, My accounts, Rules.
-  await expect(entries.nth(6)).toHaveText('Transfers')
-  await expect(entries.nth(8)).toHaveText('Rules')
-  await entries.nth(6).click()
+  // Since feature 41 Transfers is in the Manage group; since feature 43 it opens with Needs
+  // attention: Needs attention, Review, Transfers, My accounts, Rules.
+  await expect(entries.nth(7)).toHaveText('Transfers')
+  await expect(entries.nth(9)).toHaveText('Rules')
+  await entries.nth(7).click()
 
   await expect(page).toHaveURL(/\/transfers$/)
   await expect(page.getByTestId('pairs-heading')).toHaveText('Linked pairs (4)')

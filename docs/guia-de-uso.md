@@ -76,11 +76,12 @@ En algunos casos el texto puede ser `Couldn't reach the server.` en lugar de
 
 ### Tres cosas que valen para toda la aplicación
 
-- **El menú de la izquierda** tiene nueve entradas en dos grupos (desde la
+- **El menú de la izquierda** tiene diez entradas en dos grupos (desde la
   feature 41). Arriba, sin título, las cinco para ver tus datos: `Net Worth`,
   `Overview`, `Expenses by category`, `Movements`, `Investments`. Debajo, tras
-  una línea y con el título pequeño `Manage`, las cuatro donde cambias o
-  revisas cosas: `Review`, `Transfers`, `My accounts`, `Rules`. Con la barra
+  una línea y con el título pequeño `Manage`, las cinco donde cambias o
+  revisas cosas: `Needs attention` (desde la feature 43, sin ningún número al
+  lado), `Review`, `Transfers`, `My accounts`, `Rules`. Con la barra
   estrecha, solo con iconos, la línea se sigue viendo y el título `Manage` no.
   `My accounts` está desde la feature 36 y `Expenses by category` desde la
   feature 37, en el sitio de `Monthly cost` (feature 32), que la feature 37
@@ -113,7 +114,8 @@ En algunos casos el texto puede ser `Couldn't reach the server.` en lugar de
 | `Rules` | Las reglas que ponen categoría solas según el texto del concepto, y las reglas que propone la aplicación | **Escribe**: crea, cambia y borra reglas; al crearlas, cambiarlas o aplicarlas, pone categoría a muchos movimientos de golpe |
 | `Transfers` | Los traspasos entre tus cuentas que la aplicación tiene enlazados de dos en dos. Desde la feature 35, también los movimientos dudosos de dinero propio: los que solo nombran el banco de una de tus cuentas, para que digas si son tuyos | **Escribe**: enlaza y desenlaza dos movimientos, y guarda tu respuesta a un movimiento dudoso (`It's mine` o `Not mine`) |
 | `My accounts` | La tabla de tus cuentas y productos, de cualquier banco, con los textos con los que aparece cada una en los conceptos, y las formas de tu nombre. Desde la feature 36 | **Escribe**: da de alta y cambia filas de la tabla de tus cuentas y las formas de tu nombre; no borra |
-| Botón `Import` (barra superior) | Trae los archivos nuevos de Google Drive. Desde la feature 35, el informe dice además cuántos movimientos dudosos de dinero propio nuevos trajo | **Escribe**: crea movimientos, y puede crear cuentas y productos. No se deshace desde la aplicación |
+| `Needs attention` | Todo lo pendiente de mirar, en siete tipos, con el total. Desde la feature 43 | **Escribe**: marca como revisado un descuadre de saldo o una línea que no se pudo leer. Nada más |
+| Botón `Import` (barra superior) | Trae los archivos nuevos de Google Drive. Desde la feature 43, el informe dice además qué cosas nuevas hay que mirar y cuántas quedan pendientes en total (sustituye a la línea de movimientos dudosos de dinero propio de la feature 35) | **Escribe**: crea movimientos, y puede crear cuentas y productos. No se deshace desde la aplicación |
 | Botón pequeño del calendario, junto a `Import` (barra superior) | Abre la ventana `Last imports`: por cada cuenta y cada producto vivo, hasta qué fecha hay datos, qué día se importó por última vez y qué tramos le faltan. Desde la feature 42 | Solo mira |
 
 ---
@@ -874,6 +876,82 @@ veces, una por mes.
 > - No entiendo: hay movimientos que pone la etique not counted seguida por ejemplo de la etiqueta ocio, es un gasto
                   transferecnias, en unas pone en verde que seran de entrada, otras en blanco que seran de salida
                   en verde pone otros ingresos, en blanco pone uncategriced, mezcla ingles con español tambien
+
+---
+
+## 4b. `Needs attention` — mira, y escribe solo al marcar como revisado
+
+> **Sección nueva desde la feature 43, sin probar en tu primera revisión.** El
+> 2026-12-04 se abrió con tus datos reales y solo leyendo: salieron
+> `14 things to look at`, 9 en `Uncertain MyInvestor purchases` y 5 en
+> `Missing data`. No se pulsó `Mark as reviewed`.
+
+**Para qué sirve.** Junta en una sola lista todo lo que necesita que lo mires,
+en los siete tipos que da el backend, con el total arriba. Es la primera entrada
+del grupo `Manage` del menú. Se pide cada vez que entras en la pantalla, y otra
+vez al terminar una importación si ya la habías abierto.
+
+### Qué probar — primero lo que solo mira
+
+1. Pulsa `Needs attention` en el menú. **Debes ver** un momento `Loading…` y
+   después una frase como `14 things to look at` (o `1 thing to look at`). Junto
+   a la entrada del menú no sale ningún número.
+
+2. **Debes ver** un grupo por cada tipo que tenga algo, con su título y su
+   número, siempre en este orden: primero los que se resuelven
+   (`Doubtful: between your accounts?`, `Transfers to match`,
+   `Balance mismatches`, `Unread lines`) y después los que no
+   (`Doubtful deposit movements`, `Uncertain MyInvestor purchases`,
+   `Missing data`). Un tipo sin nada no sale.
+
+3. Cada elemento enseña lo suyo: un movimiento, su fecha, la cuenta, el concepto
+   y el importe; un descuadre, la cuenta, la fecha, qué comprobación falló y
+   `Difference …`, con el archivo; una línea no leída, el archivo, `Line …` y el
+   motivo en castellano; un tramo sin datos, el banco, el nombre y
+   `Missing 1 Feb 2026 – 31 Mar 2026` en ámbar.
+
+4. En los dudosos de dinero propio y en los traspasos por enlazar, **debes ver**
+   `Open Transfers`: lleva a `Transfers` (a la pantalla, no al movimiento). En un
+   movimiento de depósito dudoso, `See it in Movements` abre `Movements` en el
+   mes de ese movimiento.
+
+5. En las compras de MyInvestor sin certeza, los depósitos dudosos y los tramos
+   sin datos, **debes ver** `Can't be resolved from the app yet.` y ningún
+   botón: hoy no hay forma de resolverlos desde la aplicación.
+
+6. Si no hay nada pendiente, **debes ver** `Nothing needs your attention.` Si no
+   se puede leer (por ejemplo, con el backend parado),
+   `Couldn't load what needs your attention.` y `Try again`.
+
+### Qué probar — marcar como revisado (escribe)
+
+7. En un descuadre de saldo o en una línea no leída, pulsa `Mark as reviewed`.
+   **Debes ver** que desaparece al momento, y que el total y el número de su
+   grupo bajan uno. No pregunta antes ni pide nota.
+
+8. Si marcar falla, el elemento se queda donde estaba, con el botón otra vez
+   pulsable, y debajo `Couldn't mark it as reviewed.`
+
+### Qué escribe y cómo se deshace
+
+Marcar como revisado guarda en el backend que ese descuadre o esa línea ya los
+miraste; nada más. No cambia ningún movimiento ni ninguna suma. **No hay `Undo`
+en la aplicación.** Abrir la pantalla no marca nada: solo se marca al pulsar.
+
+### Lo que no hace o hace a medias
+
+- **No baja de lo que hoy no se puede resolver.** Las compras de MyInvestor sin
+  certeza y los tramos sin datos seguirán saliendo mientras existan.
+- **`Open Transfers` no lleva al movimiento concreto**, solo a la pantalla: los
+  dudosos de dinero propio están arriba del todo y los traspasos por enlazar,
+  justo debajo.
+- **Lo marcado se quita sin volver a pedir la lista.** La próxima vez que entres
+  verás lo que diga el backend.
+
+> **Mis notas de esta prueba**
+> - Falla:
+> - Quiero cambiar:
+> - No entiendo:
 
 ---
 
@@ -1706,15 +1784,27 @@ archivos nuevos, a su lado sale un aviso con cuántos son.
    `Already imported`, `Investment files updated` y `Files not imported`. Si
    entraron movimientos nuevos, una frase dice cuántos esperan tu revisión.
 
-   **Nuevo desde la feature 35, sin probar en tu primera revisión:** si tras
-   importar hay movimientos dudosos de dinero propio que no estaban antes, debajo
-   sale en ámbar una línea como
-   `2 new doubtful movements: say in Transfers whether they are yours.` (o
-   `1 new doubtful movement: say in Transfers whether it is yours.`). Si no
-   entró ninguno nuevo, o si la aplicación no pudo comprobarlo, no sale nada.
+   **Nuevo desde la feature 43, sin probar en tu primera revisión:** justo
+   debajo, un bloque `Needs attention` con lo que la importación ha dejado por
+   mirar que no estaba antes. Dice una de estas frases:
+   `3 new things to look at · 17 pending in total`;
+   `Nothing new to look at · 14 still pending from before`; o
+   `Nothing to look at.` si no queda nada. Si hay cosas nuevas, debajo salen
+   agrupadas por tipo, como en la pantalla `Needs attention` (sección 4b), pero
+   sin ningún botón ni enlace, y como mucho 10 por tipo (`and … more`). Si el
+   backend no pudo comprobarlo, sale en ámbar
+   `Couldn't check what needs your attention.` y el resto del informe igual.
+   Salvo cuando no queda nada pendiente, **debes ver**
+   `See everything that needs attention`: al pulsarlo se cierra la ventana y se
+   abre la pantalla `Needs attention`.
 
-8. Si algún archivo no entró, **debes ver** un bloque `Needs attention` con el
-   motivo en inglés de cada uno. Bajo `Details` está el mensaje original del
+   Esto sustituye a la línea de la feature 35
+   (`2 new doubtful movements: say in Transfers…`), que ya no sale: los
+   movimientos dudosos de dinero propio nuevos salen ahora en el bloque, en el
+   grupo `Doubtful: between your accounts?`.
+
+8. Si algún archivo no entró, **debes ver** otro bloque, también titulado
+   `Needs attention`, con el motivo en inglés de cada uno. Bajo `Details` está el mensaje original del
    backend, en castellano.
 
 9. Si hay cosas que revisar, **debes ver** `Things to check` con secciones
@@ -1784,11 +1874,14 @@ probó con un archivo que ya estaba importado y dio 35 duplicados.
   antes de pulsar `Close`.
 
 - **No enseña todo.** Como mucho 5 líneas no leídas por archivo y 10 traspasos
-  o choques de reglas; el resto solo se cuenta (`and … more`).
+  o choques de reglas, y en el bloque de la feature 43, 10 por tipo; el resto
+  solo se cuenta (`and … more`).
 
 - **No se resuelve nada desde el informe.** Los traspasos se revisan después
   en `Transfers`; los choques de reglas, a mano. Los movimientos dudosos de
-  dinero propio (desde la feature 35), también en `Transfers`.
+  dinero propio (desde la feature 35), también en `Transfers`. Los descuadres y
+  las líneas no leídas se marcan como revisados en `Needs attention` (desde la
+  feature 43).
 
 - No hay progreso archivo a archivo: una fase «importando» y luego el
   resultado.

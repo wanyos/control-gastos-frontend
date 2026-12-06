@@ -1859,8 +1859,8 @@
           "comando": "grep -qF \"says there are no doubtful movements when the list is empty\" src/features/transfers/__tests__/TransfersView.spec.ts && pnpm exec vitest run src/features/transfers/__tests__/TransfersView.spec.ts -t \"says there are no doubtful movements when the list is empty\""
         },
         {
-          "descripcion": "Me entero de que hay dudosos sin tener que buscarlos. (el número junto a Transfers y la línea del informe de la importación)",
-          "comando": "grep -qF \"shows the number of doubtful movements only when there are some\" src/features/transfers/__tests__/DoubtfulOwnershipCountBadge.spec.ts && pnpm exec vitest run src/features/transfers/__tests__/DoubtfulOwnershipCountBadge.spec.ts -t \"shows the number of doubtful movements only when there are some\" && grep -qF \"puts the doubtful count next to Transfers and nowhere else\" src/shared/components/__tests__/AppShell.spec.ts && pnpm exec vitest run src/shared/components/__tests__/AppShell.spec.ts -t \"puts the doubtful count next to Transfers and nowhere else\" && grep -qF \"the number next to Transfers says how many doubtful movements there are\" e2e/doubtful-own-money.spec.ts && pnpm test:e2e --project=chromium e2e/doubtful-own-money.spec.ts -g \"the number next to Transfers says how many doubtful movements there are\" && grep -qF \"counts the doubtful movements that were not there before the import\" src/features/import/__tests__/store.spec.ts && pnpm exec vitest run src/features/import/__tests__/store.spec.ts -t \"counts the doubtful movements that were not there before the import\" && grep -qF \"says how many new doubtful movements the import brought\" src/features/import/__tests__/ImportDialog.spec.ts && pnpm exec vitest run src/features/import/__tests__/ImportDialog.spec.ts -t \"says how many new doubtful movements the import brought\""
+          "descripcion": "Me entero de que hay dudosos sin tener que buscarlos. (el número junto a Transfers; la línea del informe de la importación la sustituyó la F43 el 2026-12-05, punto 4 de su hoja aprobada, y su comprobación vive en los checks de la F43)",
+          "comando": "grep -qF \"shows the number of doubtful movements only when there are some\" src/features/transfers/__tests__/DoubtfulOwnershipCountBadge.spec.ts && pnpm exec vitest run src/features/transfers/__tests__/DoubtfulOwnershipCountBadge.spec.ts -t \"shows the number of doubtful movements only when there are some\" && grep -qF \"puts the doubtful count next to Transfers and nowhere else\" src/shared/components/__tests__/AppShell.spec.ts && pnpm exec vitest run src/shared/components/__tests__/AppShell.spec.ts -t \"puts the doubtful count next to Transfers and nowhere else\" && grep -qF \"the number next to Transfers says how many doubtful movements there are\" e2e/doubtful-own-money.spec.ts && pnpm test:e2e --project=chromium e2e/doubtful-own-money.spec.ts -g \"the number next to Transfers says how many doubtful movements there are\""
         },
         {
           "descripcion": "Si falla, me lo dice y no ha cambiado nada.",
@@ -2430,6 +2430,201 @@
         {
           "descripcion": "(añadido) En una pantalla estrecha la ventana cabe entera a lo ancho.",
           "comando": "grep -qF \"keeps the last imports window inside a narrow screen\" e2e/last-imports.spec.ts && pnpm exec playwright test e2e/last-imports.spec.ts --project=chromium -g \"keeps the last imports window inside a narrow screen\""
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "name": "needs-attention",
+      "title": "Ver, después de cada importación y en cualquier momento, lo que necesita que lo mire yo",
+      "sdd": true,
+      "status": "done",
+      "intent": {
+        "que_quiero": "Al terminar una importación, ver si ha entrado algo que mirar y qué es. Poder ver en cualquier momento todo lo pendiente, en un solo sitio. Desde cada elemento, llegar a donde se resuelve hoy (decir si un movimiento es mío, marcar un aviso como revisado, enlazar un traspaso). Que la app no resuelva nada sola.",
+        "por_que": "Idea 6 de ../docs/ideas-de-mejora.md: que la revisión de movimientos dudosos no se haga una sola vez, sino después de cada import. «Puede darse el caso de que hoy hagamos esta revisión, tomemos las medidas oportunas, no lo hacemos más, dentro de dos meses aparece un movimiento que puede causar fuga de datos, no hay nada para impedirlo.» El backend ya lo calcula (su feature 72, 2026-12-02: GET /api/needs-attention y el apartado needsAttention del informe de POST /api/import).",
+        "como_se_que_esta_bien": [
+          "Al terminar una importación, el informe dice cuántas cosas nuevas hay que mirar y cuántas quedan pendientes en total, y enseña las nuevas agrupadas por tipo.",
+          "Si la importación no trajo nada nuevo, el informe lo dice; si quedan cosas pendientes de antes, dice cuántas. [propuesto por el leader]",
+          "Si el backend no pudo calcular qué hay que mirar, el informe lo dice con palabras («no se pudo comprobar»), nunca «no hay nada que mirar», y la importación se ve guardada igual que siempre. [propuesto por el leader]",
+          "Hay un sitio de la app donde veo todo lo pendiente, separado en los siete tipos que da el backend, con el total. Un tipo sin nada no se enseña. [propuesto por el leader: ocultar los tipos vacíos]",
+          "Desde el informe de la importación se puede ir a ese sitio. [propuesto por el leader]",
+          "Un movimiento dudoso de cuenta propia y un traspaso por enlazar llevan a la pantalla Transfers, que es donde se resuelven hoy.",
+          "Un descuadre de saldo y una fila que no se pudo leer se pueden marcar como revisados desde la propia lista, y al hacerlo dejan de salir. Nunca se marcan solos.",
+          "Las compras de MyInvestor sin certeza, los depósitos dudosos y los tramos sin datos se ven en la lista con una frase que dice que hoy no se pueden resolver desde la app, sin botón ni enlace que no lleve a nada. [propuesto por el leader]",
+          "Un depósito dudoso lleva además a Movements, abierta en el mes de ese movimiento, para verlo junto a los demás de ese mes. [decidido por el leader, delegado por el humano el 2026-12-03]",
+          "Lo que resuelvo deja de salir la siguiente vez que abro la lista.",
+          "Si no hay nada pendiente, la lista lo dice.",
+          "Si la consulta falla, la lista dice que no se pudo cargar y deja reintentar. [propuesto por el leader]",
+          "Con mis datos de hoy salen 14 pendientes: 9 compras de MyInvestor sin certeza y 5 tramos sin datos en productos (comprobado por el leader el 2026-12-03 contra GET /api/needs-attention).",
+          "Textos en inglés, en el tema oscuro, y ./init.sh y pnpm build en verde. [propuesto por el leader]: estándar del proyecto"
+        ],
+        "que_no_quiero": [
+          "Que la app resuelva nada sola.",
+          "Cambiar ninguna suma ni ninguna cifra de otras pantallas. [propuesto por el leader: el backend garantiza que esta consulta no las cambia]",
+          "Cambiar cómo se resuelve hoy cada cosa en Transfers. [propuesto por el leader]",
+          "Inventarse una forma de resolver las compras sin certeza, los depósitos dudosos o los tramos sin datos: «de momento se quedan ahí»."
+        ],
+        "delego_en_agente": [
+          "Dónde vive el sitio con todo lo pendiente (una pantalla nueva en el grupo de abajo del menú, junto a Review y Transfers, o en otro sitio) y si el menú enseña el número de pendientes. Que lo proponga en la hoja de decisiones. [propuesto por el leader]",
+          "Cómo se ve cada elemento de la lista (qué datos de cada movimiento, de cada aviso, de cada tramo sin datos). [propuesto por el leader]",
+          "Si el enlace a Transfers lleva al movimiento concreto o solo a la pantalla. [propuesto por el leader]"
+        ],
+        "respuestas_del_humano": [
+          "Del 2026-12-02: pidió la feature (idea 6) y un borrador para revisarlo.",
+          "Del 2026-12-03: los descuadres de saldo y las filas que no se pudieron leer se marcan como revisados desde esta feature (opción a). Hoy el frontend no tiene ningún sitio para eso: ningún archivo de src/ llama a /api/import/warnings (comprobado por el leader).",
+          "Del 2026-12-03: delegó en el leader adónde lleva un depósito dudoso; el leader decidió Movements, en el mes del movimiento.",
+          "Del 2026-12-03: aprobó el borrador (progress/explorations/needs-attention-borrador.md).",
+          "Del 2026-12-04: aprobó la hoja de decisiones (specs/43-needs-attention/decisions.md) sin cambios."
+        ]
+      },
+      "acceptance": [
+        "Al terminar una importación, el informe dice cuántas cosas nuevas hay que mirar y cuántas quedan pendientes en total, y enseña las nuevas agrupadas por tipo.",
+        "Si la importación no trajo nada nuevo, el informe lo dice; si quedan cosas pendientes de antes, dice cuántas. [propuesto por el leader]",
+        "Si el backend no pudo calcular qué hay que mirar, el informe lo dice con palabras («no se pudo comprobar»), nunca «no hay nada que mirar», y la importación se ve guardada igual que siempre. [propuesto por el leader]",
+        "Hay un sitio de la app donde veo todo lo pendiente, separado en los siete tipos que da el backend, con el total. Un tipo sin nada no se enseña. [propuesto por el leader: ocultar los tipos vacíos]",
+        "Desde el informe de la importación se puede ir a ese sitio. [propuesto por el leader]",
+        "Un movimiento dudoso de cuenta propia y un traspaso por enlazar llevan a la pantalla Transfers, que es donde se resuelven hoy.",
+        "Un descuadre de saldo y una fila que no se pudo leer se pueden marcar como revisados desde la propia lista, y al hacerlo dejan de salir. Nunca se marcan solos.",
+        "Las compras de MyInvestor sin certeza, los depósitos dudosos y los tramos sin datos se ven en la lista con una frase que dice que hoy no se pueden resolver desde la app, sin botón ni enlace que no lleve a nada. [propuesto por el leader]",
+        "Un depósito dudoso lleva además a Movements, abierta en el mes de ese movimiento, para verlo junto a los demás de ese mes. [decidido por el leader, delegado por el humano el 2026-12-03]",
+        "Lo que resuelvo deja de salir la siguiente vez que abro la lista.",
+        "Si no hay nada pendiente, la lista lo dice.",
+        "Si la consulta falla, la lista dice que no se pudo cargar y deja reintentar. [propuesto por el leader]",
+        "Con mis datos de hoy salen 14 pendientes: 9 compras de MyInvestor sin certeza y 5 tramos sin datos en productos (comprobado por el leader el 2026-12-03 contra GET /api/needs-attention).",
+        "Textos en inglés, en el tema oscuro, y ./init.sh y pnpm build en verde. [propuesto por el leader]: estándar del proyecto"
+      ],
+      "checks": [
+        {
+          "descripcion": "Al terminar una importación, el informe dice cuántas cosas nuevas hay que mirar y cuántas quedan pendientes en total, y enseña las nuevas agrupadas por tipo.",
+          "comando": "grep -qF \"says how many new things to look at and how many are pending in total\" src/features/import/__tests__/ImportNeedsAttention.spec.ts && pnpm exec vitest run src/features/import/__tests__/ImportNeedsAttention.spec.ts -t \"says how many new things to look at and how many are pending in total\""
+        },
+        {
+          "descripcion": "Al terminar una importación, el informe dice cuántas cosas nuevas hay que mirar y cuántas quedan pendientes en total, y enseña las nuevas agrupadas por tipo.",
+          "comando": "grep -qF \"shows the new things grouped by type, read only, ten at most per type\" src/features/import/__tests__/ImportNeedsAttention.spec.ts && pnpm exec vitest run src/features/import/__tests__/ImportNeedsAttention.spec.ts -t \"shows the new things grouped by type, read only, ten at most per type\""
+        },
+        {
+          "descripcion": "Al terminar una importación, el informe dice cuántas cosas nuevas hay que mirar y cuántas quedan pendientes en total, y enseña las nuevas agrupadas por tipo.",
+          "comando": "grep -qF \"shows what is new to look at after an import and goes to Needs attention\" e2e/import-dialog.spec.ts && pnpm exec playwright test e2e/import-dialog.spec.ts --project=chromium -g \"shows what is new to look at after an import and goes to Needs attention\""
+        },
+        {
+          "descripcion": "Si la importación no trajo nada nuevo, el informe lo dice; si quedan cosas pendientes de antes, dice cuántas. [propuesto por el leader]",
+          "comando": "grep -qF \"says nothing new to look at and how many are still pending from before\" src/features/import/__tests__/ImportNeedsAttention.spec.ts && pnpm exec vitest run src/features/import/__tests__/ImportNeedsAttention.spec.ts -t \"says nothing new to look at and how many are still pending from before\""
+        },
+        {
+          "descripcion": "Si la importación no trajo nada nuevo, el informe lo dice; si quedan cosas pendientes de antes, dice cuántas. [propuesto por el leader]",
+          "comando": "grep -qF \"says there is nothing to look at when nothing is pending\" src/features/import/__tests__/ImportNeedsAttention.spec.ts && pnpm exec vitest run src/features/import/__tests__/ImportNeedsAttention.spec.ts -t \"says there is nothing to look at when nothing is pending\""
+        },
+        {
+          "descripcion": "Si el backend no pudo calcular qué hay que mirar, el informe lo dice con palabras («no se pudo comprobar»), nunca «no hay nada que mirar», y la importación se ve guardada igual que siempre. [propuesto por el leader]",
+          "comando": "grep -qF \"says it could not check what needs attention, never that there is nothing\" src/features/import/__tests__/ImportNeedsAttention.spec.ts && pnpm exec vitest run src/features/import/__tests__/ImportNeedsAttention.spec.ts -t \"says it could not check what needs attention, never that there is nothing\""
+        },
+        {
+          "descripcion": "Si el backend no pudo calcular qué hay que mirar, el informe lo dice con palabras («no se pudo comprobar»), nunca «no hay nada que mirar», y la importación se ve guardada igual que siempre. [propuesto por el leader]",
+          "comando": "grep -qF \"reads a missing or broken needs attention block as not checked and keeps the report\" src/features/import/__tests__/service.spec.ts && pnpm exec vitest run src/features/import/__tests__/service.spec.ts -t \"reads a missing or broken needs attention block as not checked and keeps the report\""
+        },
+        {
+          "descripcion": "Si el backend no pudo calcular qué hay que mirar, el informe lo dice con palabras («no se pudo comprobar»), nunca «no hay nada que mirar», y la importación se ve guardada igual que siempre. [propuesto por el leader]",
+          "comando": "grep -qF \"keeps the rest of the report when needs attention could not be checked\" src/features/import/__tests__/ImportDialog.spec.ts && pnpm exec vitest run src/features/import/__tests__/ImportDialog.spec.ts -t \"keeps the rest of the report when needs attention could not be checked\""
+        },
+        {
+          "descripcion": "Hay un sitio de la app donde veo todo lo pendiente, separado en los siete tipos que da el backend, con el total. Un tipo sin nada no se enseña. [propuesto por el leader: ocultar los tipos vacíos]",
+          "comando": "grep -qF \"shows the total and one group per type with something, in a fixed order\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"shows the total and one group per type with something, in a fixed order\""
+        },
+        {
+          "descripcion": "Hay un sitio de la app donde veo todo lo pendiente, separado en los siete tipos que da el backend, con el total. Un tipo sin nada no se enseña. [propuesto por el leader: ocultar los tipos vacíos]",
+          "comando": "grep -qF \"orders the groups resolvable first and leaves out the empty ones\" src/features/needs-attention/__tests__/texts.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/texts.spec.ts -t \"orders the groups resolvable first and leaves out the empty ones\""
+        },
+        {
+          "descripcion": "Hay un sitio de la app donde veo todo lo pendiente, separado en los siete tipos que da el backend, con el total. Un tipo sin nada no se enseña. [propuesto por el leader: ocultar los tipos vacíos]",
+          "comando": "grep -qF \"maps every list of the needs attention contract example\" src/features/needs-attention/__tests__/service.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/service.spec.ts -t \"maps every list of the needs attention contract example\""
+        },
+        {
+          "descripcion": "Hay un sitio de la app donde veo todo lo pendiente, separado en los siete tipos que da el backend, con el total. Un tipo sin nada no se enseña. [propuesto por el leader: ocultar los tipos vacíos]",
+          "comando": "grep -qF \"mounts Needs attention on /needs-attention, first in the Manage group\" src/router/__tests__/router.spec.ts && pnpm exec vitest run src/router/__tests__/router.spec.ts -t \"mounts Needs attention on /needs-attention, first in the Manage group\""
+        },
+        {
+          "descripcion": "Hay un sitio de la app donde veo todo lo pendiente, separado en los siete tipos que da el backend, con el total. Un tipo sin nada no se enseña. [propuesto por el leader: ocultar los tipos vacíos]",
+          "comando": "grep -qF \"shows no number next to Needs attention\" src/shared/components/__tests__/AppSidebar.spec.ts && pnpm exec vitest run src/shared/components/__tests__/AppSidebar.spec.ts -t \"shows no number next to Needs attention\""
+        },
+        {
+          "descripcion": "Desde el informe de la importación se puede ir a ese sitio. [propuesto por el leader]",
+          "comando": "grep -qF \"offers the way to Needs attention unless nothing is pending\" src/features/import/__tests__/ImportNeedsAttention.spec.ts && pnpm exec vitest run src/features/import/__tests__/ImportNeedsAttention.spec.ts -t \"offers the way to Needs attention unless nothing is pending\""
+        },
+        {
+          "descripcion": "Desde el informe de la importación se puede ir a ese sitio. [propuesto por el leader]",
+          "comando": "grep -qF \"goes to Needs attention from the report and closes the import window\" src/features/import/__tests__/ImportDialog.spec.ts && pnpm exec vitest run src/features/import/__tests__/ImportDialog.spec.ts -t \"goes to Needs attention from the report and closes the import window\""
+        },
+        {
+          "descripcion": "Un movimiento dudoso de cuenta propia y un traspaso por enlazar llevan a la pantalla Transfers, que es donde se resuelven hoy.",
+          "comando": "grep -qF \"links doubtful movements between your accounts and transfers to match to Transfers\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"links doubtful movements between your accounts and transfers to match to Transfers\""
+        },
+        {
+          "descripcion": "Un descuadre de saldo y una fila que no se pudo leer se pueden marcar como revisados desde la propia lista, y al hacerlo dejan de salir. Nunca se marcan solos.",
+          "comando": "grep -qF \"marking a balance mismatch as reviewed sends reviewed and takes it off the list\" src/features/needs-attention/__tests__/store.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/store.spec.ts -t \"marking a balance mismatch as reviewed sends reviewed and takes it off the list\""
+        },
+        {
+          "descripcion": "Un descuadre de saldo y una fila que no se pudo leer se pueden marcar como revisados desde la propia lista, y al hacerlo dejan de salir. Nunca se marcan solos.",
+          "comando": "grep -qF \"marking an unread line as reviewed sends reviewed and takes it off the list\" src/features/needs-attention/__tests__/store.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/store.spec.ts -t \"marking an unread line as reviewed sends reviewed and takes it off the list\""
+        },
+        {
+          "descripcion": "Un descuadre de saldo y una fila que no se pudo leer se pueden marcar como revisados desde la propia lista, y al hacerlo dejan de salir. Nunca se marcan solos.",
+          "comando": "grep -qF \"sends only status reviewed to the balance mismatch and unread line routes\" src/features/needs-attention/__tests__/service.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/service.spec.ts -t \"sends only status reviewed to the balance mismatch and unread line routes\""
+        },
+        {
+          "descripcion": "Un descuadre de saldo y una fila que no se pudo leer se pueden marcar como revisados desde la propia lista, y al hacerlo dejan de salir. Nunca se marcan solos.",
+          "comando": "grep -qF \"asks only once on opening and never marks anything without a click\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"asks only once on opening and never marks anything without a click\""
+        },
+        {
+          "descripcion": "Un descuadre de saldo y una fila que no se pudo leer se pueden marcar como revisados desde la propia lista, y al hacerlo dejan de salir. Nunca se marcan solos.",
+          "comando": "grep -qF \"opens Needs attention from the menu, marks a balance mismatch as reviewed and it leaves the list\" e2e/needs-attention.spec.ts && pnpm exec playwright test e2e/needs-attention.spec.ts --project=chromium -g \"opens Needs attention from the menu, marks a balance mismatch as reviewed and it leaves the list\""
+        },
+        {
+          "descripcion": "Las compras de MyInvestor sin certeza, los depósitos dudosos y los tramos sin datos se ven en la lista con una frase que dice que hoy no se pueden resolver desde la app, sin botón ni enlace que no lleve a nada. [propuesto por el leader]",
+          "comando": "grep -qF \"says uncertain purchases, doubtful deposits and missing data cannot be resolved from the app yet, with no button\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"says uncertain purchases, doubtful deposits and missing data cannot be resolved from the app yet, with no button\""
+        },
+        {
+          "descripcion": "Un depósito dudoso lleva además a Movements, abierta en el mes de ese movimiento, para verlo junto a los demás de ese mes. [decidido por el leader, delegado por el humano el 2026-12-03]",
+          "comando": "grep -qF \"links a doubtful deposit movement to Movements in its month\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"links a doubtful deposit movement to Movements in its month\""
+        },
+        {
+          "descripcion": "Lo que resuelvo deja de salir la siguiente vez que abro la lista.",
+          "comando": "grep -qF \"asks needs attention again each time the screen opens\" src/features/needs-attention/__tests__/store.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/store.spec.ts -t \"asks needs attention again each time the screen opens\""
+        },
+        {
+          "descripcion": "Lo que resuelvo deja de salir la siguiente vez que abro la lista.",
+          "comando": "grep -qF \"asks needs attention again after an import when it was loaded\" src/features/import/__tests__/store.spec.ts && pnpm exec vitest run src/features/import/__tests__/store.spec.ts -t \"asks needs attention again after an import when it was loaded\""
+        },
+        {
+          "descripcion": "Si no hay nada pendiente, la lista lo dice.",
+          "comando": "grep -qF \"says nothing needs your attention when the total is 0\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"says nothing needs your attention when the total is 0\""
+        },
+        {
+          "descripcion": "Si la consulta falla, la lista dice que no se pudo cargar y deja reintentar. [propuesto por el leader]",
+          "comando": "grep -qF \"says it could not load what needs your attention and offers Try again\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"says it could not load what needs your attention and offers Try again\""
+        },
+        {
+          "descripcion": "Si la consulta falla, la lista dice que no se pudo cargar y deja reintentar. [propuesto por el leader]",
+          "comando": "grep -qF \"Try again asks needs attention again\" src/features/needs-attention/__tests__/store.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/store.spec.ts -t \"Try again asks needs attention again\""
+        },
+        {
+          "descripcion": "Si la consulta falla, la lista dice que no se pudo cargar y deja reintentar. [propuesto por el leader]",
+          "comando": "grep -qF \"rejects a needs attention response that does not match the contract\" src/features/needs-attention/__tests__/service.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/service.spec.ts -t \"rejects a needs attention response that does not match the contract\""
+        },
+        {
+          "descripcion": "Textos en inglés, en el tema oscuro, y ./init.sh y pnpm build en verde. [propuesto por el leader]: estándar del proyecto",
+          "comando": "pnpm type-check && pnpm lint:oxlint:check && pnpm format:check && pnpm test:unit && pnpm build-only && ./init.sh"
+        },
+        {
+          "descripcion": "(añadido) Si marcar como revisado falla, el aviso se queda en la lista y lo dice.",
+          "comando": "grep -qF \"a failed mark keeps the item and says so\" src/features/needs-attention/__tests__/store.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/store.spec.ts -t \"a failed mark keeps the item and says so\""
+        },
+        {
+          "descripcion": "(añadido) El informe de la importación ya no enseña la línea aparte de movimientos dudosos de cuenta propia de la feature 35, ni los lee antes y después de importar.",
+          "comando": "grep -qF \"no longer shows the separate new doubtful movements line\" src/features/import/__tests__/ImportDialog.spec.ts && pnpm exec vitest run src/features/import/__tests__/ImportDialog.spec.ts -t \"no longer shows the separate new doubtful movements line\""
+        },
+        {
+          "descripcion": "(añadido) El informe de la importación ya no enseña la línea aparte de movimientos dudosos de cuenta propia de la feature 35, ni los lee antes y después de importar.",
+          "comando": "grep -qF \"reads no doubtful movements around an import\" src/features/import/__tests__/store.spec.ts && pnpm exec vitest run src/features/import/__tests__/store.spec.ts -t \"reads no doubtful movements around an import\""
         }
       ]
     }

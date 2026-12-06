@@ -17,6 +17,8 @@ import {
   DEPOSIT_IMPORTED,
   DRIVE_ERROR_BODY,
   FULL_REPORT,
+  NEEDS_ATTENTION_FAILED,
+  NEEDS_ATTENTION_NEW,
   PENDING_TWO,
   PRODUCT_FAILED,
   SKIPPED_FILE,
@@ -161,6 +163,75 @@ describe('import service', () => {
       })
       expect(failed.closing).toBeNull()
       expect(failed.closingError).toEqual(CLOSING_ERROR)
+    })
+
+    // Feature 43: the needs attention block (R3).
+    it('reads the new things to look at and how many are pending in total', () => {
+      const { needsAttention } = parseImportReport(FULL_REPORT)
+
+      expect(needsAttention.status).toBe('checked')
+      if (needsAttention.status !== 'checked') return
+      expect(needsAttention.newCount).toBe(3)
+      expect(needsAttention.pendingTotal).toBe(17)
+      expect(needsAttention.lists.balanceMismatches.map((m) => m.id)).toEqual([7])
+      expect(needsAttention.lists.unparsedRows.map((line) => line.row)).toEqual([42])
+      expect(needsAttention.lists.ambiguousTransfers[0]?.movements.map((m) => m.id)).toEqual([
+        4812, 4907,
+      ])
+      expect(needsAttention.lists.ownershipDoubtful).toEqual([])
+      expect(needsAttention.lists.gaps).toEqual([])
+    })
+
+    it('reads a missing or broken needs attention block as not checked and keeps the report', () => {
+      const { needsAttention: _block, ...withoutBlock } = FULL_REPORT
+      const { balanceMismatches: _list, ...withoutList } = NEEDS_ATTENTION_NEW
+      const broken: [string, unknown][] = [
+        ['missing', withoutBlock],
+        ['with an error', { ...FULL_REPORT, needsAttention: NEEDS_ATTENTION_FAILED }],
+        [
+          'with an error but a pending total',
+          {
+            ...FULL_REPORT,
+            needsAttention: { ...NEEDS_ATTENTION_NEW, error: NEEDS_ATTENTION_FAILED.error },
+          },
+        ],
+        [
+          'with a null pending total',
+          { ...FULL_REPORT, needsAttention: { ...NEEDS_ATTENTION_NEW, pendingTotal: null } },
+        ],
+        ['without a list', { ...FULL_REPORT, needsAttention: withoutList }],
+        [
+          'with a new count that is not an integer',
+          { ...FULL_REPORT, needsAttention: { ...NEEDS_ATTENTION_NEW, newCount: '3' } },
+        ],
+        [
+          'with a mismatch without its id',
+          {
+            ...FULL_REPORT,
+            needsAttention: {
+              ...NEEDS_ATTENTION_NEW,
+              balanceMismatches: [{ ...NEEDS_ATTENTION_NEW.balanceMismatches[0], id: null }],
+            },
+          },
+        ],
+        ['that is not an object', { ...FULL_REPORT, needsAttention: 'pendiente' }],
+        ['null', { ...FULL_REPORT, needsAttention: null }],
+      ]
+      const whole = parseImportReport(FULL_REPORT)
+
+      for (const [, raw] of broken) {
+        const report = parseImportReport(raw)
+        expect(report.needsAttention).toEqual({ status: 'notChecked' })
+        const { needsAttention: _a, ...rest } = report
+        const { needsAttention: _b, ...wholeRest } = whole
+        expect(rest).toEqual(wholeRest)
+      }
+    })
+
+    it('still rejects the rest of the report when the needs attention block is fine', () => {
+      expect(() => parseImportReport({ ...FULL_REPORT, importedCount: '39' })).toThrow(
+        'POST /api/import: importedCount is not an integer',
+      )
     })
 
     it('rejects a report without closing or with a closing that is not whole', () => {

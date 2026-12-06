@@ -5,10 +5,10 @@
 // descriptions, reasons, messages) accepts an empty string, because a single empty
 // description must not turn a finished import into an unreadable report.
 
+import { parseNeedsAttentionLists } from '@/features/needs-attention/service'
 import { http } from '@/services/http'
 import type { HttpClient } from '@/services/http'
-import { ApiError } from '@/shared/errors'
-import { getMovements } from '@/shared/movements'
+import { ApiError, ValidationError } from '@/shared/errors'
 import { createValidators } from '@/shared/validation'
 import type { RawObject, Validators } from '@/shared/validation'
 
@@ -30,6 +30,7 @@ import type {
   PendingFile,
   PendingFiles,
   PendingYear,
+  ReportNeedsAttention,
   TransferDetection,
 } from './types'
 
@@ -286,6 +287,32 @@ function parseClosing(v: Validators, value: unknown, path: string): ImportClosin
   }
 }
 
+const NOT_CHECKED: ReportNeedsAttention = { status: 'notChecked' }
+
+/**
+ * The `needsAttention` block (feature 43, R3). Missing, with an `error`, with
+ * `pendingTotal: null`, or not matching the contract → `notChecked`. It never throws:
+ * the import is already saved, and the rest of the report is read as it always was.
+ */
+export function parseReportNeedsAttention(v: Validators, raw: unknown): ReportNeedsAttention {
+  if (raw === undefined) return NOT_CHECKED
+  try {
+    const path = 'needsAttention'
+    const block = v.asObject(raw, path)
+    if (block.error !== undefined && block.error !== null) return NOT_CHECKED
+    if (block.pendingTotal === null) return NOT_CHECKED
+    return {
+      status: 'checked',
+      lists: parseNeedsAttentionLists(v, block, path),
+      newCount: v.asInteger(block.newCount, `${path}.newCount`),
+      pendingTotal: v.asInteger(block.pendingTotal, `${path}.pendingTotal`),
+    }
+  } catch (rejection) {
+    if (rejection instanceof ValidationError) return NOT_CHECKED
+    throw rejection
+  }
+}
+
 /** Maps the whole `POST /api/import` report, or throws ValidationError. */
 export function parseImportReport(raw: unknown): ImportReport {
   const v = reportChecks
@@ -305,6 +332,7 @@ export function parseImportReport(raw: unknown): ImportReport {
     categorization: parseCategorization(v, body.categorization, 'categorization'),
     closing: parseClosing(v, body.closing, 'closing'),
     closingError: parseOptionalError(v, body.closingError, 'closingError'),
+    needsAttention: parseReportNeedsAttention(v, body.needsAttention),
   }
 }
 
@@ -326,23 +354,6 @@ export async function runImport(client: HttpClient = http): Promise<ImportReport
 /** True when the backend said it could not talk to Google Drive. */
 export function isDriveError(error: unknown): boolean {
   return error instanceof ApiError && error.apiCode === DRIVE_CONNECTION_ERROR
-}
-
-/** How many doubtful movements of own money are read around an import (feature 35). */
-const DOUBTFUL_READ_SIZE = 200
-
-/**
- * The ids of the doubtful movements of own money right now:
- * `GET /api/movements?ownership=doubtful&page=1&pageSize=200`. Read only. The report of
- * `POST /api/import` says nothing about them, so the store reads them before and after
- * (feature 35, design §7).
- */
-export async function readDoubtfulIds(client: HttpClient = http): Promise<number[]> {
-  const page = await getMovements(
-    { ownership: 'doubtful', page: 1, pageSize: DOUBTFUL_READ_SIZE },
-    client,
-  )
-  return page.movements.map((movement) => movement.id)
 }
 
 /**

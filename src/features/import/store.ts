@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import { useInvestmentsStore } from '@/features/investments/store'
+import { useNeedsAttentionStore } from '@/features/needs-attention/store'
 import { useNetWorthStore } from '@/features/net-worth/store'
 import { useOverviewStore } from '@/features/overview/store'
 import { useReviewStore } from '@/features/review/store'
@@ -10,7 +11,7 @@ import { useTransfersStore } from '@/features/transfers/store'
 import type { HttpClient } from '@/services/http'
 import { ValidationError, toAppError } from '@/shared/errors'
 
-import { getPendingFiles, isDriveError, readDoubtfulIds, runImport } from './service'
+import { getPendingFiles, isDriveError, runImport } from './service'
 import type { FailureKind, ImportFlow, PendingFiles } from './types'
 
 /**
@@ -23,12 +24,6 @@ export const useImportStore = defineStore('import', () => {
   const pending = ref<PendingFiles | null>(null)
   const flow = ref<ImportFlow>({ step: 'closed' })
   const isImporting = computed(() => flow.value.step === 'importing')
-  /**
-   * How many doubtful movements of own money the last import brought (feature 35, R13):
-   * the ones there after it that were not there before. Null when unknown: no import yet,
-   * or one of the two reads failed.
-   */
-  const newDoubtfulCount = ref<number | null>(null)
 
   // Only the latest check may move `flow`: one that answers after Cancel or a
   // reopen is stale. `pending` is still updated, it is true whoever asked.
@@ -66,7 +61,6 @@ export const useImportStore = defineStore('import', () => {
 
   async function open(client?: HttpClient): Promise<void> {
     if (flow.value.step !== 'closed') return
-    newDoubtfulCount.value = null
     await check(client)
   }
 
@@ -75,18 +69,10 @@ export const useImportStore = defineStore('import', () => {
     if (current.step !== 'confirm') return
     // Set synchronously, before the first await: a second call sees `importing` and leaves.
     flow.value = { step: 'importing', fileCount: current.pending.totalPending }
-    newDoubtfulCount.value = null
-    // Feature 35: which doubtful movements there were just before; null if it failed.
-    const before = await readDoubtfulIds(client).catch(() => null)
+    // What the import brought to look at comes in its own report (`needsAttention`,
+    // feature 43): nothing is read before or after it.
     try {
       flow.value = { step: 'finished', report: await runImport(client) }
-      if (before !== null) {
-        // Ids and not two totals: one import can bring new ones and resolve others.
-        const after = await readDoubtfulIds(client).catch(() => null)
-        if (after !== null) {
-          newDoubtfulCount.value = after.filter((id) => !before.includes(id)).length
-        }
-      }
     } catch (rejection) {
       const error = toAppError(rejection)
       flow.value =
@@ -107,6 +93,8 @@ export const useImportStore = defineStore('import', () => {
       void useInvestmentsStore().refreshGainsIfLoaded(client)
       // The month at a glance drops what it read, if it had read anything (feature 25).
       void useOverviewStore().refreshIfLoaded(client)
+      // What needs your attention, asked again only if the screen had read it (feature 43).
+      void useNeedsAttentionStore().refreshIfLoaded(client)
       // The list the user has in front of them is asked for again too (2026-10-16):
       // the import button sits in the topbar, so it can be pressed from any screen,
       // and the page, the month or the pairs on screen were the ones from before.
@@ -133,7 +121,6 @@ export const useImportStore = defineStore('import', () => {
     if (flow.value.step === 'importing') return
     checkRun++
     flow.value = { step: 'closed' }
-    newDoubtfulCount.value = null
   }
 
   async function retry(client?: HttpClient): Promise<void> {
@@ -146,7 +133,6 @@ export const useImportStore = defineStore('import', () => {
     pending,
     flow,
     isImporting,
-    newDoubtfulCount,
     refreshPending,
     open,
     start,

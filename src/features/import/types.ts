@@ -3,6 +3,7 @@
 // `POST /api/import` and the `categorization` shape of `POST /api/category-rules/apply`.
 // The report is typed whole: this feature paints part of it, feature 14 the rest.
 
+import type { NeedsAttentionLists } from '@/features/needs-attention/types'
 import type { AppError } from '@/shared/errors'
 
 /** Decimal amount as the API sends it (`"-40.00"`): never parsed into a number. */
@@ -174,6 +175,16 @@ export interface ImportClosing {
   confirmed: number
 }
 
+/**
+ * The `needsAttention` block of the report (feature 43): what this import left to look at
+ * that was not pending before it. `notChecked` when the backend could not work it out
+ * (`error`, `pendingTotal: null`) or the block is missing or does not match the contract:
+ * the rest of the report is read all the same.
+ */
+export type ReportNeedsAttention =
+  | { status: 'checked'; lists: NeedsAttentionLists; newCount: number; pendingTotal: number }
+  | { status: 'notChecked' }
+
 export interface ImportReport {
   importedCount: number
   duplicateCount: number
@@ -191,6 +202,7 @@ export interface ImportReport {
   closing: ImportClosing | null
   /** Absent in the JSON → null; present only when the closing failed. */
   closingError: FileError | null
+  needsAttention: ReportNeedsAttention
 }
 
 // The dialog's state machine (design.md §5)

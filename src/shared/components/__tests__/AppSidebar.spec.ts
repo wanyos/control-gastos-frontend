@@ -9,7 +9,7 @@ import { routes } from '@/router'
 import AppSidebar from '../AppSidebar.vue'
 
 const DATA_LABELS = ['Net Worth', 'Overview', 'Expenses by category', 'Movements', 'Investments']
-const MANAGE_LABELS = ['Review', 'Transfers', 'My accounts', 'Rules']
+const MANAGE_LABELS = ['Needs attention', 'Review', 'Transfers', 'My accounts', 'Rules']
 
 const pageOf = (total: number) =>
   new Response(
@@ -85,13 +85,14 @@ describe('AppSidebar groups (feature 41)', () => {
     expect(manage.attributes('aria-label')).toBe('Manage')
     expect(labelsOf(manage.findAll('a'))).toEqual(MANAGE_LABELS)
     expect(manage.findAll('a').map((link) => link.attributes('href'))).toEqual([
+      '/needs-attention',
       '/review',
       '/transfers',
       '/own-accounts',
       '/rules',
     ])
 
-    // Line first, then the title, then the four entries.
+    // Line first, then the title, then the entries (five since feature 43).
     const children = manage.element.children
     expect(children[0]?.getAttribute('data-test')).toBe('nav-divider')
     expect(children[0]?.tagName).toBe('HR')
@@ -123,6 +124,25 @@ describe('AppSidebar groups (feature 41)', () => {
     const top = wrapper.get('[data-test="nav-group-data"]')
     expect(top.find('[data-test="review-count"]').exists()).toBe(false)
     expect(top.find('[data-test="transfers-doubtful-count"]').exists()).toBe(false)
+  })
+
+  // Feature 43: the entry has no number, and opening the menu asks nothing about it.
+  it('shows no number next to Needs attention', async () => {
+    mockCounts(7, 3)
+    const wrapper = await mountSidebar()
+
+    const entry = wrapper
+      .get('[data-test="nav-group-manage"]')
+      .findAll('a')
+      .find((link) => link.attributes('href') === '/needs-attention')
+    expect(entry?.text()).toBe('Needs attention')
+    expect(entry?.find('[data-test="review-count"]').exists()).toBe(false)
+    expect(entry?.find('[data-test="transfers-doubtful-count"]').exists()).toBe(false)
+    expect(entry?.findAll('[data-test]')).toHaveLength(0)
+    const asked = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.map(([input]) => new URL(String(input)).pathname)
+    expect(asked).not.toContain('/api/needs-attention')
   })
 
   // jsdom applies no CSS, so the narrow sidebar is read from the classes: `hidden` below

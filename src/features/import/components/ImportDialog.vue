@@ -63,14 +63,8 @@
       data-test="import-step-finished"
     >
       <ImportSummary :report="flow.report" />
-      <!-- Feature 35: only when the import brought doubtful movements of own money. -->
-      <p
-        v-if="newDoubtfulCount !== null && newDoubtfulCount > 0"
-        class="text-sm text-warning"
-        data-test="import-new-doubtful"
-      >
-        {{ newDoubtfulLine(newDoubtfulCount) }}
-      </p>
+      <!-- Feature 43: what the import left to look at, right under the summary. -->
+      <ImportNeedsAttention :block="flow.report.needsAttention" @go="goToNeedsAttention" />
       <FileIssueList :files="issueFiles(flow.report)" />
       <ImportDetails :report="flow.report" />
     </div>
@@ -146,6 +140,7 @@
 // (specs/13-import-dialog/design.md §8). It never talks to the API itself.
 import { computed, nextTick, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import { TriangleAlert } from '@lucide/vue'
 
 import BaseButton from '@/shared/components/BaseButton.vue'
@@ -162,11 +157,11 @@ import {
   foundText,
   importActionLabel,
   importingText,
-  newDoubtfulLine,
   phaseAnnouncement,
 } from '../summary'
 import FileIssueList from './FileIssueList.vue'
 import ImportDetails from './ImportDetails.vue'
+import ImportNeedsAttention from './ImportNeedsAttention.vue'
 import ImportPhases from './ImportPhases.vue'
 import ImportSummary from './ImportSummary.vue'
 import PendingList from './PendingList.vue'
@@ -177,11 +172,18 @@ const MAY_HAVE_IMPORTED =
   'Some files may already have been imported. Trying again is safe: nothing is imported twice.'
 
 const store = useImportStore()
-const { flow, newDoubtfulCount } = storeToRefs(store)
+const { flow } = storeToRefs(store)
+const router = useRouter()
 
 const dialogRef = ref<InstanceType<typeof BaseDialog> | null>(null)
 
 const announcement = computed(() => phaseAnnouncement(flow.value))
+
+/** From the report to the screen of what needs your attention: the window closes first (R4). */
+function goToNeedsAttention(): void {
+  store.close()
+  void router.push({ name: 'needs-attention' })
+}
 
 // The button that had the focus disappears when the phase changes: hand it to the new action.
 watch(

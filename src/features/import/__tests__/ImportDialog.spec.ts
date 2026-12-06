@@ -3,6 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import type { Router } from 'vue-router'
 
 import ImportButton from '../components/ImportButton.vue'
 import {
@@ -13,8 +15,11 @@ import {
   PENDING_NONE,
   PENDING_TWO,
   POST_IMPORT,
+  CLEAN_REPORT,
+  DETAILS_REPORT,
+  GET_DOUBTFUL,
+  NEEDS_ATTENTION_FAILED,
   deferred,
-  doubtfulIdsPage,
   json,
   jsonResponse,
   mockApi,
@@ -30,6 +35,18 @@ const text = (selector: string) => $(selector)?.textContent?.replace(/\s+/g, ' '
 const Topbar = defineComponent({ render: () => h('header', [h(ImportButton)]) })
 
 let wrapper: VueWrapper | undefined
+let router: Router
+
+/** Two stand-in screens: where the user was, and the screen of what needs attention. */
+const Screen = defineComponent({ render: () => h('div') })
+const makeRouter = () =>
+  createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'overview', component: Screen },
+      { path: '/needs-attention', name: 'needs-attention', component: Screen },
+    ],
+  })
 
 /** Answers each call with the next answer of the list; the last one repeats. */
 const sequence =
@@ -38,7 +55,9 @@ const sequence =
     (answers.length > 1 ? answers.shift() : answers[0])!()
 
 async function mountTopbar() {
-  wrapper = mount(Topbar, { attachTo: document.body })
+  router = makeRouter()
+  await router.push('/')
+  wrapper = mount(Topbar, { attachTo: document.body, global: { plugins: [router] } })
   await flushPromises()
   return wrapper
 }
@@ -280,43 +299,81 @@ describe('ImportDialog', () => {
       expectEnglishOnly()
     })
 
-    it('says how many new doubtful movements the import brought', async () => {
-      // Before: 7101. After: 7101, 7103 and 7104. The sidebar count answers 3.
-      const lists = [[7101], [7101, 7103, 7104]]
-      mockApi({
-        pending: json(PENDING_TWO),
-        import: json(FULL_REPORT),
-        doubtful: () => json(doubtfulIdsPage(...(lists.shift() ?? [7101, 7103, 7104])))(),
-      })
+    // Feature 43: the needs attention block takes the place of the feature 35 line (R5).
+    it('no longer shows the separate new doubtful movements line', async () => {
+      const api = mockApi({ pending: json(PENDING_TWO), import: json(FULL_REPORT) })
       await mountTopbar()
       await clickImport()
 
       await click('[data-test="import-confirm"]')
 
-      const line = $('[data-test="import-new-doubtful"]')
-      expect(text('[data-test="import-new-doubtful"]')).toBe(
-        '2 new doubtful movements: say in Transfers whether they are yours.',
-      )
-      expect(line?.classList.contains('text-warning')).toBe(true)
-      // Right under the summary.
-      const summary = $('[data-test="import-step-finished"]')?.firstElementChild
-      expect(summary?.nextElementSibling).toBe(line)
+      const step = $('[data-test="import-step-finished"]')
+      expect(step).not.toBeNull()
+      expect($('[data-test="import-new-doubtful"]')).toBeNull()
+      expect(step?.textContent).not.toMatch(/new doubtful movements?:/)
+      expect(step?.textContent).not.toContain('say in Transfers')
+      // No list of doubtful movements was read around the import: only the number next to
+      // Transfers in the sidebar, once the import is over.
+      expect(api.doubtfulQueries).toEqual(['ownership=doubtful&page=1&pageSize=1'])
+      expect(api.calls.indexOf(GET_DOUBTFUL)).toBeGreaterThan(api.calls.indexOf(POST_IMPORT))
+      // The block sits right under the summary, where the line was.
+      const block = $('[data-test="import-needs-attention"]')
+      expect(text('[data-test="na-count"]')).toBe('3 new things to look at · 17 pending in total')
+      expect($('[data-test="import-summary"]')?.nextElementSibling).toBe(block)
       expectEnglishOnly()
     })
 
-    it('paints no line of new doubtful movements when the import brought none', async () => {
-      mockApi({
-        pending: json(PENDING_TWO),
-        import: json(FULL_REPORT),
-        doubtful: json(doubtfulIdsPage(7101)),
-      })
+    it('goes to Needs attention from the report and closes the import window', async () => {
+      mockApi({ pending: json(PENDING_TWO), import: json(FULL_REPORT) })
       await mountTopbar()
       await clickImport()
-
       await click('[data-test="import-confirm"]')
+      expect(router.currentRoute.value.name).toBe('overview')
 
-      expect($('[data-test="import-step-finished"]')).not.toBeNull()
-      expect($('[data-test="import-new-doubtful"]')).toBeNull()
+      await click('[data-test="na-go"]')
+
+      expect($('[role="dialog"]')).toBeNull()
+      expect($('[data-test="import-step-finished"]')).toBeNull()
+      expect(router.currentRoute.value.name).toBe('needs-attention')
+      expect(router.currentRoute.value.fullPath).toBe('/needs-attention')
+    })
+
+    it('keeps the rest of the report when needs attention could not be checked', async () => {
+      // The same report twice: with the block, and with the block the backend could not
+      // work out. Everything but the block must read the same.
+      const reportText = async (report: unknown) => {
+        vi.restoreAllMocks()
+        wrapper?.unmount()
+        setActivePinia(createPinia())
+        mockApi({ pending: json(PENDING_TWO), import: json(report) })
+        await mountTopbar()
+        await clickImport()
+        await click('[data-test="import-confirm"]')
+        const step = $('[data-test="import-step-finished"]')?.cloneNode(true) as HTMLElement
+        step.querySelector('[data-test="import-needs-attention"]')?.remove()
+        return step.textContent?.replace(/\s+/g, ' ').trim()
+      }
+
+      const checked = await reportText(DETAILS_REPORT)
+      const notChecked = await reportText({
+        ...DETAILS_REPORT,
+        needsAttention: NEEDS_ATTENTION_FAILED,
+      })
+
+      expect(text('[data-test="na-not-checked"]')).toBe("Couldn't check what needs your attention.")
+      expect($('[data-test="na-count"]')).toBeNull()
+      expect(text('[data-test="outcome-headline"]')).not.toBe('')
+      expect(
+        $('[data-test="import-step-finished"]')?.querySelectorAll('[data-test="summary-counter"]'),
+      ).toHaveLength(4)
+      expect(notChecked).toBe(checked)
+      expect(notChecked).toContain('Things to check')
+
+      // A block missing altogether reads the same way, and the report is still there.
+      const { needsAttention: _block, ...withoutBlock } = CLEAN_REPORT
+      await reportText(withoutBlock)
+      expect(text('[data-test="na-not-checked"]')).toBe("Couldn't check what needs your attention.")
+      expect($('[data-test="import-step-reportUnreadable"]')).toBeNull()
     })
 
     it('paints the report detail after the files that need attention (feature 14, R1)', async () => {

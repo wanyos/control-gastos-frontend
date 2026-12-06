@@ -354,10 +354,11 @@ const field = (page: Page, testId: string) => page.getByTestId(testId).locator('
 async function openFromMenu(page: Page): Promise<void> {
   await page.goto('/transfers')
   const entries = page.locator('nav a')
-  // Since feature 41 both are in the Manage group: Review, Transfers, My accounts, Rules.
-  await expect(entries.nth(6)).toHaveText('Transfers')
-  await expect(entries.nth(7)).toHaveText('My accounts')
-  await entries.nth(7).click()
+  // Since feature 41 both are in the Manage group; since feature 43 it opens with Needs
+  // attention: Needs attention, Review, Transfers, My accounts, Rules.
+  await expect(entries.nth(7)).toHaveText('Transfers')
+  await expect(entries.nth(8)).toHaveText('My accounts')
+  await entries.nth(8).click()
   await expect(page).toHaveURL(/\/own-accounts$/)
   await expect(page.getByTestId('own-account-row')).toHaveCount(12)
 }

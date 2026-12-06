@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { ChartBar, ChartLine, Landmark, LayoutDashboard, Link2 } from '@lucide/vue'
+import { ChartBar, ChartLine, CircleAlert, Landmark, LayoutDashboard, Link2 } from '@lucide/vue'
 
 import ExpensesByCategoryView from '@/features/expenses-by-category/views/ExpensesByCategoryView.vue'
 import InvestmentsView from '@/features/investments/views/InvestmentsView.vue'
+import NeedsAttentionView from '@/features/needs-attention/views/NeedsAttentionView.vue'
 import OverviewView from '@/features/overview/views/OverviewView.vue'
 import OwnAccountsView from '@/features/own-accounts/views/OwnAccountsView.vue'
 import StatementView from '@/features/statement/views/StatementView.vue'
@@ -27,8 +28,9 @@ describe('router', () => {
   // The list grew with /rules in feature 17 (right below Review) and with /transfers in
   // feature 24 (right below Rules), with /monthly-cost in feature 32 (right below Overview),
   // and with /own-accounts in feature 36 (right below Transfers). Feature 37 put
-  // /expenses-by-category in the place of /monthly-cost, which it removed.
-  it('declares the nine navigable routes with English paths', () => {
+  // /expenses-by-category in the place of /monthly-cost, which it removed. Feature 43 added
+  // /needs-attention, the first of the Manage group.
+  it('declares the ten navigable routes with English paths', () => {
     const paths = routes.filter((route) => route.name).map((route) => route.path)
 
     // Sidebar order since feature 41: the five data screens, then the Manage group.
@@ -38,6 +40,7 @@ describe('router', () => {
       '/expenses-by-category',
       '/movements',
       '/investments',
+      '/needs-attention',
       '/review',
       '/transfers',
       '/own-accounts',
@@ -65,6 +68,7 @@ describe('router', () => {
     '/expenses-by-category',
     '/movements',
     '/investments',
+    '/needs-attention',
   ])('resolves %s to a component', (path) => {
     const matched = newRouter().resolve(path).matched
 
@@ -133,6 +137,21 @@ describe('router', () => {
     })
   })
 
+  // Feature 43: everything still pending to look at, first in Manage, right above Review.
+  it('mounts Needs attention on /needs-attention, first in the Manage group', () => {
+    expect(newRouter().resolve('/needs-attention').matched[0]?.components?.default).toBe(
+      NeedsAttentionView,
+    )
+    const manage = navEntries.filter((entry) => entry.inManageGroup)
+    expect(manage[0]).toEqual({
+      name: 'needs-attention',
+      label: 'Needs attention',
+      icon: CircleAlert,
+      inManageGroup: true,
+    })
+    expect(manage[1]?.name).toBe(REVIEW_ROUTE_NAME)
+  })
+
   it('no longer resolves /import: importing lives in the topbar (feature 13)', async () => {
     const router = newRouter()
     await router.push('/import')
@@ -181,6 +200,7 @@ describe('router', () => {
       'expenses-by-category',
       'movements',
       'investments',
+      'needs-attention',
       REVIEW_ROUTE_NAME,
       'transfers',
       'own-accounts',
@@ -192,18 +212,20 @@ describe('router', () => {
       'Expenses by category',
       'Movements',
       'Investments',
+      'Needs attention',
       'Review',
       'Transfers',
       'My accounts',
       'Rules',
     ])
-    // Feature 41: the last four go in the Manage group, the first five above it.
+    // Feature 41: the Manage group goes last (five entries since feature 43), the first five above it.
     expect(navEntries.map((entry) => entry.inManageGroup)).toEqual([
       false,
       false,
       false,
       false,
       false,
+      true,
       true,
       true,
       true,

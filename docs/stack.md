@@ -534,8 +534,9 @@ concretas, cada spec registra `await page.route('**/api/**', route => route.abor
 y encima declara las llamadas que sí espera (las rutas posteriores ganan). Motivo:
 el proxy de `vite.config.ts` reenvía `/api` al backend real de `:3000`, así que una
 llamada no prevista **saldría de verdad** — con la red, se aborta y el test se pone
-rojo, que es lo que queremos ver. La cumplen los **diecisiete** specs de `e2e/` (contados el
-2026-11-03, al añadir `e2e/investments.spec.ts` en la feature #39); el smoke
+rojo, que es lo que queremos ver. La cumplen los **diecinueve** specs de `e2e/` (contados el
+2026-12-04, al añadir `e2e/needs-attention.spec.ts` en la feature #43; el decimoctavo fue
+`e2e/last-imports.spec.ts`, de la feature #42); el smoke
 `app-boot.spec.ts` la incorporó en la higiene del 2026-09-23 (era el único que le
 faltaba) sin que ninguna llamada nueva apareciera: sus tres rutas ya lo cubrían.
 El sexto es `e2e/statement.spec.ts` (feature #19, el extracto mes a mes): de
@@ -612,7 +613,17 @@ es una feature de **solo lectura** y ninguna petición suya escribe nada. Ademá
 prueba el modal (informe parcial con un único POST sin cuerpo ni `Content-Type`,
 y 503 de Drive en el POST) con todas las llamadas a `/api` interceptadas: una red
 de seguridad aborta cualquier `/api` no prevista, así que **nunca** llega un
-`POST /api/import` a un backend real.
+`POST /api/import` a un backend real. Desde la feature #43 el informe de ejemplo trae el
+bloque `needsAttention`, y un tercer test importa, comprueba el bloque (lo nuevo por tipo,
+sin botones ni enlaces dentro de los grupos) y pulsa `See everything that needs attention`
+para llegar a la pantalla, que responde `**/api/needs-attention`. Ya no hay lecturas de
+dudosos de dinero propio antes y después de importar (las quitó la #43); la ruta de
+`ownership=doubtful` que queda contesta solo el número junto a `Transfers` del menú.
+
+`e2e/needs-attention.spec.ts` (feature #43) entra en `Needs attention` desde el menú, marca
+un descuadre de saldo como revisado y comprueba que sale de la lista: en la sesión solo
+hay `GET` y ese `PATCH`, con el cuerpo `{"status":"reviewed"}`, y la red de seguridad no
+tuvo que parar ninguna llamada.
 
 - **Modo local (`pnpm test:e2e`)**: Playwright arranca el **dev server**
   (`npm run dev` → 5173) si no hay uno corriendo. `VITE_API_URL` se lee de

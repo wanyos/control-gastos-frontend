@@ -1,5 +1,17 @@
 import { vi } from 'vitest'
 
+import {
+  AMBIGUOUS_GROUP,
+  DOUBTFUL_DEPOSIT,
+  DOUBTFUL_OWN,
+  GAP,
+  MISMATCHES,
+  UNCERTAIN_PURCHASE,
+  UNREAD_LINES,
+  rawNeedsAttention,
+} from '@/features/needs-attention/__tests__/fixtures'
+import type { RawLists } from '@/features/needs-attention/__tests__/fixtures'
+
 // Raw API payloads for the import tests (feature 13), shaped like
 // gastos-backend/docs/api-contract.md. Backend messages are in Spanish, as the
 // real ones. Tests parse them through the service, so they stay raw JSON here.
@@ -89,6 +101,82 @@ export const CLOSING_NOTHING = { categorized: { expense: 0, income: 0 }, confirm
 /** The contract's example: 41 confirmed, 5 given the generic expense category. */
 export const CLOSING_EXAMPLE = { categorized: { expense: 5, income: 0 }, confirmed: 41 }
 
+// Feature 43: the `needsAttention` block of the report. The backend always sends it.
+
+type RawItem = Record<string, unknown>
+
+/** The raw block: the seven lists, `newCount` and `pendingTotal`. */
+export interface RawReportNeedsAttention {
+  ownershipDoubtful: RawItem[]
+  uncertainPurchases: RawItem[]
+  doubtfulDeposits: RawItem[]
+  balanceMismatches: RawItem[]
+  unparsedRows: RawItem[]
+  ambiguousTransfers: RawItem[]
+  gaps: RawItem[]
+  newCount: number
+  pendingTotal: number | null
+}
+
+/** The block with these new lists; `newCount` adds them up. */
+export function reportNeedsAttention(
+  lists: RawLists,
+  pendingTotal: number | null,
+): RawReportNeedsAttention {
+  const all = rawNeedsAttention(lists) as Record<string, RawItem[]>
+  const list = (key: string): RawItem[] => all[key] ?? []
+  return {
+    ownershipDoubtful: list('ownershipDoubtful'),
+    uncertainPurchases: list('uncertainPurchases'),
+    doubtfulDeposits: list('doubtfulDeposits'),
+    balanceMismatches: list('balanceMismatches'),
+    unparsedRows: list('unparsedRows'),
+    ambiguousTransfers: list('ambiguousTransfers'),
+    gaps: list('gaps'),
+    newCount: Object.values(lists).reduce((sum, items) => sum + items.length, 0),
+    pendingTotal,
+  }
+}
+
+/** Nothing new, nothing pending. */
+export const NEEDS_ATTENTION_NONE = reportNeedsAttention({}, 0)
+
+/** Nothing new, 14 pending from before. */
+export const NEEDS_ATTENTION_OLD_ONLY = reportNeedsAttention({}, 14)
+
+/** Three new things to look at (a mismatch, an unread line, a group to match), 17 in total. */
+export const NEEDS_ATTENTION_NEW = reportNeedsAttention(
+  {
+    balanceMismatches: [MISMATCHES[0]!],
+    unparsedRows: [UNREAD_LINES[0]!],
+    ambiguousTransfers: [AMBIGUOUS_GROUP],
+  },
+  17,
+)
+
+/** One new element of every type: seven new, 21 in total. */
+export const NEEDS_ATTENTION_EVERY_TYPE = reportNeedsAttention(
+  {
+    ownershipDoubtful: [DOUBTFUL_OWN],
+    uncertainPurchases: [UNCERTAIN_PURCHASE],
+    doubtfulDeposits: [DOUBTFUL_DEPOSIT],
+    balanceMismatches: [MISMATCHES[0]!],
+    unparsedRows: [UNREAD_LINES[0]!],
+    ambiguousTransfers: [AMBIGUOUS_GROUP],
+    gaps: [GAP],
+  },
+  21,
+)
+
+/** The backend could not work the block out: lists empty, `pendingTotal: null` and `error`. */
+export const NEEDS_ATTENTION_FAILED = {
+  ...reportNeedsAttention({}, null),
+  error: {
+    code: 'INTERNAL_SERVER_ERROR',
+    message: 'No se pudo calcular lo que necesita tu atención.',
+  },
+}
+
 const ZERO_TOTALS = {
   importedCount: 0,
   duplicateCount: 0,
@@ -99,6 +187,7 @@ const ZERO_TOTALS = {
   importedProductCount: 0,
   anchoredCount: 0,
   balanceFilledCount: 0,
+  needsAttention: NEEDS_ATTENTION_NONE,
 }
 
 /** A statement that went in: account created, one unread row and one mismatch. */
@@ -303,6 +392,7 @@ export const FULL_REPORT = {
     unmatched: 5,
   },
   closing: CLOSING_EXAMPLE,
+  needsAttention: NEEDS_ATTENTION_NEW,
 }
 
 /** Edge: nothing was pending by the time the import ran. */
@@ -420,13 +510,15 @@ export function mockApi(answers: {
   /** The review queue count, asked after every import (feature 15). */
   movements?: Answer
   /**
-   * Feature 35: `GET /api/movements?ownership=doubtful`, read before and after every
-   * import and for the sidebar number. Recorded as GET_DOUBTFUL, apart from
-   * GET_MOVEMENTS, so the reads the other tests count stay the same.
+   * Feature 35: `GET /api/movements?ownership=doubtful`, read for the number next to
+   * `Transfers` in the sidebar. Recorded as GET_DOUBTFUL, apart from GET_MOVEMENTS, so
+   * the reads the other tests count stay the same.
    */
   doubtful?: Answer
   /** `GET /api/investments/gains`, read by the Investments screen (feature 40). */
   gains?: Answer
+  /** `GET /api/needs-attention`, read by the Needs attention screen (feature 43). */
+  needsAttention?: Answer
 }) {
   const calls: string[] = []
   /** The querystring of every doubtful read, in order. */
@@ -448,7 +540,9 @@ export function mockApi(answers: {
             ? answers.movements
             : path === '/api/investments/gains'
               ? answers.gains
-              : answers.netWorth
+              : path === '/api/needs-attention'
+                ? answers.needsAttention
+                : answers.netWorth
     return answer ? answer() : Promise.reject(new TypeError(`unexpected ${method} ${path}`))
   })
   const count = (call: string) => calls.filter((c) => c === call).length

@@ -7,9 +7,10 @@ import type { Page, Request } from '@playwright/test'
 
 /**
  * Feature 35: the sidebar asks on every screen how many doubtful movements of own money
- * there are (`GET /api/movements?ownership=doubtful`). Here there are none. Registered
- * after every route of `/api/movements`, so it wins; and kept out of the reads the tests
- * of this file watch.
+ * there are (`GET /api/movements?ownership=doubtful&pageSize=1`), for the number next to
+ * `Transfers`. Here there are none. Registered after every route of `/api/movements`, so
+ * it wins. Since feature 43 the import no longer reads them before and after: what it
+ * brought comes in its report (`needsAttention`).
  */
 const isDoubtfulRead = (url: URL): boolean =>
   url.pathname === '/api/movements' && url.searchParams.get('ownership') === 'doubtful'
@@ -76,6 +77,20 @@ const statement = {
   movedToProcessed: true,
 }
 
+/** Feature 43: the seven lists of what needs attention, all empty. */
+const NO_LISTS = {
+  ownershipDoubtful: [],
+  uncertainPurchases: [],
+  doubtfulDeposits: [],
+  balanceMismatches: [],
+  unparsedRows: [],
+  ambiguousTransfers: [],
+  gaps: [],
+}
+
+/** The report's block with nothing new and nothing pending. */
+const NOTHING_TO_LOOK_AT = { ...NO_LISTS, newCount: 0, pendingTotal: 0 }
+
 const PARTIAL_REPORT = {
   importedCount: 39,
   duplicateCount: 2,
@@ -104,6 +119,7 @@ const PARTIAL_REPORT = {
   transfers: { pairsCreated: 0, ambiguousCount: 0, ambiguous: [] },
   categorization: { categorized: 0, conflictCount: 0, conflicts: [], unmatched: 0 },
   closing: { categorized: { expense: 0, income: 0 }, confirmed: 0 },
+  needsAttention: NOTHING_TO_LOOK_AT,
 }
 
 interface Watch {
@@ -306,6 +322,133 @@ test('keeps the title and Close in view with a large report fully unfolded', asy
   expect(box?.height ?? Infinity).toBeLessThanOrEqual(720)
 
   expect(watch.importRequests).toHaveLength(1)
+  expect(watch.pageErrors).toEqual([])
+  expect(watch.consoleErrors).toEqual([])
+})
+
+// Feature 43: what the import left to look at, and the way to the screen. Invented data
+// with the shape of the contract's example.
+const NEW_MISMATCH = {
+  id: 31,
+  file: { bank: 'bankinter', year: '2026', name: 'movs-agosto.xlsx' },
+  accountId: 3,
+  accountAlias: 'bankinter ···0236',
+  accountBank: 'bankinter',
+  accountIban: 'ES0000000000000000000236',
+  date: '2026-08-14',
+  computed: '-51.30',
+  fromFile: '-38.95',
+  difference: '-12.35',
+  check: 'per-line',
+  status: 'pending',
+  note: null,
+  detectedAt: '2026-09-15T08:12:00.000Z',
+  lastSeenAt: '2026-09-15T08:12:00.000Z',
+}
+const NEW_GROUP = {
+  amount: '487.30',
+  movements: [
+    {
+      id: 4812,
+      accountId: 3,
+      accountAlias: 'bankinter ···0236',
+      accountBank: 'bankinter',
+      accountIban: 'ES0000000000000000000236',
+      type: 'expense',
+      bookingDate: '2026-08-02',
+      description: 'TRANSFERENCIA INVENTADA',
+    },
+    {
+      id: 4907,
+      accountId: 4,
+      accountAlias: 'openbank ···1893',
+      accountBank: 'openbank',
+      accountIban: 'ES0000000000000000001893',
+      type: 'income',
+      bookingDate: '2026-08-03',
+      description: 'TRANSFERENCIA RECIBIDA INVENTADA',
+    },
+  ],
+}
+const OLD_GAP = {
+  accountId: null,
+  productId: 7,
+  bank: 'myinvestor',
+  name: 'Fondo inventado',
+  from: '2026-02-01',
+  to: '2026-03-31',
+}
+
+test('shows what is new to look at after an import and goes to Needs attention', async ({
+  page,
+}) => {
+  const report = {
+    ...PARTIAL_REPORT,
+    needsAttention: {
+      ...NOTHING_TO_LOOK_AT,
+      balanceMismatches: [NEW_MISMATCH],
+      ambiguousTransfers: [NEW_GROUP],
+      newCount: 2,
+      pendingTotal: 3,
+    },
+  }
+  const watch = await prepare(page, (route) => route.fulfill({ json: report }))
+  const apiCalls: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/')) apiCalls.push(`${request.method()} ${url.pathname}`)
+  })
+  const doubtfulQueries: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (isDoubtfulRead(url)) doubtfulQueries.push(url.searchParams.get('pageSize') ?? '')
+  })
+  // The screen reads everything pending once it opens: the two new ones and one from before.
+  await page.route('**/api/needs-attention', (route) =>
+    route.fulfill({
+      json: {
+        ...NO_LISTS,
+        balanceMismatches: [NEW_MISMATCH],
+        ambiguousTransfers: [NEW_GROUP],
+        gaps: [OLD_GAP],
+        total: 3,
+      },
+    }),
+  )
+
+  const dialog = await confirmImport(page)
+
+  const block = dialog.getByTestId('import-needs-attention')
+  await expect(block.getByRole('heading', { name: 'Needs attention' })).toBeVisible()
+  await expect(block.getByTestId('na-count')).toHaveText(
+    '2 new things to look at · 3 pending in total',
+  )
+  const groups = block.getByTestId('needs-attention-group')
+  await expect(groups).toHaveCount(2)
+  await expect(groups.getByTestId('group-title')).toHaveText([
+    'Transfers to match',
+    'Balance mismatches',
+  ])
+  // Read only: nothing to press inside the groups.
+  await expect(block.getByTestId('needs-attention-groups').getByRole('button')).toHaveCount(0)
+  await expect(block.getByTestId('needs-attention-groups').getByRole('link')).toHaveCount(0)
+  await expect(dialog.getByTestId('import-new-doubtful')).toHaveCount(0)
+
+  await block.getByRole('link', { name: 'See everything that needs attention' }).click()
+
+  await expect(page.getByRole('dialog', { name: 'Import from Google Drive' })).toHaveCount(0)
+  await expect(page).toHaveURL(/\/needs-attention$/)
+  const screen = page.getByTestId('needs-attention-view')
+  await expect(screen.getByRole('heading', { level: 1, name: 'Needs attention' })).toBeVisible()
+  await expect(screen.getByTestId('needs-attention-total')).toHaveText('3 things to look at')
+  await expect(screen.getByTestId('needs-attention-group')).toHaveCount(3)
+
+  // One POST, then only reads: nothing was marked, and no list of doubtful movements was
+  // read around the import (only the number next to Transfers, one per page).
+  expect(watch.importRequests).toHaveLength(1)
+  expect(apiCalls.filter((call) => !call.startsWith('GET '))).toEqual(['POST /api/import'])
+  expect(apiCalls.filter((call) => call === 'GET /api/needs-attention')).toHaveLength(1)
+  expect(doubtfulQueries.every((size) => size === '1')).toBe(true)
   expect(watch.pageErrors).toEqual([])
   expect(watch.consoleErrors).toEqual([])
 })

@@ -68,18 +68,27 @@ src/
       components/         # ImportButton, ImportDialog, ImportPhases, PendingList, ImportSummary, FileIssueList (#13);
                           # ImportDetails, ReportSection, FinalPassAlerts, BalanceMismatchList, UnreadLineList,
                           # AmbiguousTransferList, CategoryConflictList, ImportedFileList, FileHeadingLine (#14);
-                          # LastImportsButton, LastImportsPanel, LastImportLine (#42)
-      store.ts            # useImportStore: pendientes + máquina de estados del modal;
-                          # `newDoubtfulCount`: cuántos movimientos dudosos de dinero propio
-                          # hay justo después de importar que no estaban justo antes (#35)
+                          # LastImportsButton, LastImportsPanel, LastImportLine (#42);
+                          # ImportNeedsAttention (el bloque `Needs attention` del informe: lo
+                          # nuevo que mirar y cuántos quedan en total, con los grupos de
+                          # `needs-attention` en solo lectura; #43)
+      store.ts            # useImportStore: pendientes + máquina de estados del modal; tras
+                          # importar llama a `refreshIfLoaded` de `needs-attention` (#43).
+                          # La #43 quitó `newDoubtfulCount` y las dos lecturas de dudosos de
+                          # dinero propio de antes y después de importar (#35): lo nuevo
+                          # viene en el bloque `needsAttention` del informe
       lastImportsStore.ts # useLastImportsStore: `data`, `isLoading`, `error`, `load()`; se pide
                           # cada vez que se abre la ventana, nunca al cargar la app (#42)
       service.ts          # GET /api/ingestion/pending, POST /api/import (informe completo);
-                          # `readDoubtfulIds`: GET /api/movements?ownership=doubtful (#35);
-                          # GET /api/last-imports y su comprobación (`parseLastImports`) (#42)
-      outcome.ts, summary.ts, fileMessages.ts   # textos y titular, funciones puras (#13);
-                          # `newDoubtfulLine` en summary.ts (#35)
-      details.ts          # agrupa y recorta el detalle del informe, funciones puras (#14)
+                          # GET /api/last-imports y su comprobación (`parseLastImports`) (#42);
+                          # `parseReportNeedsAttention`: el bloque `needsAttention` del
+                          # informe con el parser de listas de `needs-attention`; si falta,
+                          # trae `error` o no cumple el contrato, `notChecked` y el resto
+                          # del informe se lee igual (#43)
+      outcome.ts, summary.ts, fileMessages.ts   # textos y titular, funciones puras (#13)
+      details.ts          # agrupa y recorta el detalle del informe, funciones puras (#14);
+                          # `checkLabel` vive en shared/balance-checks.ts desde la #43 y se
+                          # re-exporta desde aquí
       lastImports.ts      # textos y grupos por banco de la ventana de las últimas importaciones,
                           # funciones puras (#42)
     review/               # feature #15: la cola de pendientes; feature #16: categorizar y confirmar
@@ -284,6 +293,26 @@ src/
                           # motivos de una cifra que falta, la línea de los que no suman
       types.ts            # InvestmentType, GainsReason, GainsProduct, ClosedGainsProduct,
                           # GainsTotal, InvestmentGains
+    needs-attention/      # feature #43: la pantalla Needs attention (ruta /needs-attention, la
+                          # primera del grupo `Manage`, sin número en el menú): todo lo
+                          # pendiente de mirar en los siete tipos de GET /api/needs-attention
+      components/         # NeedsAttentionGroups (los grupos de un tipo con algo, en orden fijo,
+                          # con su número; props `readOnly` y `limit` para el informe de la
+                          # importación) y NeedsAttentionItem (un elemento según su tipo, con
+                          # su acción si no es `readOnly`)
+      views/              # NeedsAttentionView (pide al montarse; cargando, fallo con
+                          # `Try again`, vacío, total y grupos)
+      store.ts            # useNeedsAttentionStore: `data`, `isLoading`, `error`, `marking`,
+                          # `markErrors`; `load`, `refreshIfLoaded` (la usa `import`) y
+                          # `markReviewed`
+      service.ts          # GET /api/needs-attention y su comprobación (`total` tiene que ser
+                          # la suma de las siete listas); `parseNeedsAttentionLists` (la usa
+                          # también `import`); los dos PATCH de
+                          # /api/import/warnings/{balance-mismatches,unparsed-rows}/:id con
+                          # solo `{ status: 'reviewed' }`
+      texts.ts            # todo lo puro: frases de recuento (también las del informe), orden
+                          # y título de los grupos, contenido de cada elemento
+      types.ts            # NeedsAttentionLists, NeedsAttention y un tipo por lista
   shared/                 # componentes/composables/utils reutilizables entre features
     components/           # AppShell, AppSidebar, AppTopBar (feature #8; PlaceholderView, también
                           # de la #8, se quitó en la #39 al no quedar ninguna ruta que la usara);
@@ -299,6 +328,9 @@ src/
     errors.ts             # AppError y subtipos (ApiError.apiCode desde la #13), toAppError, formatError…
     validation.ts         # createValidators(context): guardas de respuestas de la API (feature #13)
     banks.ts              # bankLabel(slug): nombre legible de banco, lista abierta (feature #13)
+    balance-checks.ts     # checkLabel(check): nombre y explicación de cada comprobación de
+                          # saldo (#14); bajó de import/details.ts en la #43 porque la usan
+                          # `import` y `needs-attention`
     money.ts              # importes exactos y formato es-ES / en-GB (feature #9);
                           # `formatMoneyWhole`, euros enteros para una frase (feature #25);
                           # `formatClock`, la hora local `HH:MM` de una fecha (feature #30)
@@ -632,6 +664,21 @@ src/
 > sentido, `import` → `investments`; `investments` no conoce ni `import` ni `net-worth`
 > (sus tipos de fecha e importe vienen de `shared/movements.ts`, y los nombres de cada
 > tipo de producto se repiten en `gains.ts` en vez de importarlos de `net-worth`).
+
+> **Lo que necesita tu atención vive en `needs-attention` (feature #43).** La pantalla
+> pide `GET /api/needs-attention` cada vez que se abre, nunca al cargar la app, y escribe
+> solo los dos `PATCH` que marcan como revisado un descuadre de saldo o una fila que no se
+> pudo leer. El informe de la importación pinta el bloque `needsAttention` con el mismo
+> componente de grupos, en solo lectura y con 10 como mucho por tipo. El sentido es único,
+> `import` → `needs-attention`, y son tres piezas: `import/service.ts` lee las listas con
+> `parseNeedsAttentionLists`, `ImportNeedsAttention.vue` monta `NeedsAttentionGroups` y
+> usa sus textos, y el store de `import` llama a `refreshIfLoaded` tras cada importación.
+> `needs-attention` no importa nada de `import` ni de `transfers`: `checkLabel` bajó a
+> `shared/balance-checks.ts`, y el título de los dudosos de dinero propio se repite.
+> La #43 quitó de `import` lo que había puesto la #35 para el informe: las dos lecturas
+> de `GET /api/movements?ownership=doubtful` de antes y después de importar
+> (`readDoubtfulIds`), `newDoubtfulCount` y la línea `newDoubtfulLine`. El número junto a
+> `Transfers` en el menú no cambia: el store de `import` lo sigue pidiendo tras importar.
 
 ## Flujo de datos
 

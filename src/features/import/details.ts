@@ -135,23 +135,8 @@ export function mismatchGroups(
     .map((file) => ({ file: heading(file), mismatches: file.balanceMismatches }))
 }
 
-export function checkLabel(check: string): { name: string; explanation: string | null } {
-  switch (check) {
-    case 'per-line':
-      return {
-        name: 'Line-by-line check',
-        explanation: "A line's amount doesn't match how the running balance changed.",
-      }
-    case 'statement-balance':
-      return {
-        name: 'Statement balance check',
-        explanation:
-          "The balance at the top of the file doesn't match the saved opening balance plus the movements after it.",
-      }
-    default:
-      return { name: 'Balance check', explanation: null }
-  }
-}
+// Moved to `shared/` for feature 43; re-exported so its importers did not change.
+export { checkLabel } from '@/shared/balance-checks'
 
 /** Imported and failed statements with unread lines, at most 5 rows each. */
 export function unreadLineGroups(

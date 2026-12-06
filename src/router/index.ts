@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   ChartBar,
   ChartLine,
+  CircleAlert,
   Landmark,
   LayoutDashboard,
   Link2,
@@ -17,6 +18,7 @@ import NetWorthView from '@/features/net-worth/views/NetWorthView.vue'
 import RulesView from '@/features/category-rules/views/RulesView.vue'
 import ExpensesByCategoryView from '@/features/expenses-by-category/views/ExpensesByCategoryView.vue'
 import InvestmentsView from '@/features/investments/views/InvestmentsView.vue'
+import NeedsAttentionView from '@/features/needs-attention/views/NeedsAttentionView.vue'
 import OverviewView from '@/features/overview/views/OverviewView.vue'
 import OwnAccountsView from '@/features/own-accounts/views/OwnAccountsView.vue'
 import ReviewView from '@/features/review/views/ReviewView.vue'
@@ -46,7 +48,7 @@ export const REVIEW_ROUTE_NAME = 'review'
  *
  * Array order is sidebar order. Since feature 41 the sidebar shows two groups: first the
  * screens to look at the data, then, under `Manage`, the ones marked `inManageGroup`
- * (Review, Transfers, My accounts, Rules), so those four go last. Every route has its own view since feature 39, which
+ * (Needs attention, Review, Transfers, My accounts, Rules), so those five go last. Every route has its own view since feature 39, which
  * put the Deposits card on `/investments` (the last one that showed the shared
  * placeholder, now removed). `/movements` is the statement since feature 19 — the whole
  * history month by month, a different screen from `/review`, which is the queue of what is still pending. `/overview` is the
@@ -55,6 +57,8 @@ export const REVIEW_ROUTE_NAME = 'review'
  * a year went on; it took the place of `/monthly-cost` (feature 32), which feature 37
  * removed: that old address is now treated like any unknown one and goes home.
  * `/own-accounts` (feature 36), right below `Transfers`, is the table of your own accounts.
+ * `/needs-attention` (feature 43), the first of the Manage group, is everything still
+ * pending to look at; it has no number next to it in the sidebar.
  */
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: { name: HOME_ROUTE_NAME } },
@@ -87,6 +91,12 @@ export const routes: RouteRecordRaw[] = [
     name: 'investments',
     component: InvestmentsView,
     meta: { label: 'Investments', icon: ChartLine },
+  },
+  {
+    path: '/needs-attention',
+    name: 'needs-attention',
+    component: NeedsAttentionView,
+    meta: { label: 'Needs attention', icon: CircleAlert, inManageGroup: true },
   },
   {
     path: '/review',
