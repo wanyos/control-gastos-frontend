@@ -623,7 +623,14 @@ dudosos de dinero propio antes y después de importar (las quitó la #43); la ru
 `e2e/needs-attention.spec.ts` (feature #43) entra en `Needs attention` desde el menú, marca
 un descuadre de saldo como revisado y comprueba que sale de la lista: en la sesión solo
 hay `GET` y ese `PATCH`, con el cuerpo `{"status":"reviewed"}`, y la red de seguridad no
-tuvo que parar ninguna llamada.
+tuvo que parar ninguna llamada. Desde la feature #44 tiene dos tests, y sus respuestas de
+`GET /api/needs-attention` traen el bloque `checked`. El segundo da por mirada una compra de
+MyInvestor sin certeza con una nota, la ve en `Already looked at` y le quita la marca: el
+`POST` y el `DELETE` de `/api/needs-attention/checks` los responde el propio test (201 y
+204), que guarda la marca entre lecturas. Comprueba que en la sesión hay un `GET` al
+entrar, el `POST` con `{"list":"uncertainPurchases","movementId":…,"note":"…"}`, un `GET`,
+el `DELETE` del id de la marca y otro `GET`. `e2e/import-dialog.spec.ts` solo añade
+`checked` vacío a su respuesta de `**/api/needs-attention`.
 
 - **Modo local (`pnpm test:e2e`)**: Playwright arranca el **dev server**
   (`npm run dev` → 5173) si no hay uno corriendo. `VITE_API_URL` se lee de

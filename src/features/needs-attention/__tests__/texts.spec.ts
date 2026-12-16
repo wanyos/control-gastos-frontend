@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 
 import { formatDate } from '@/shared/money'
 
@@ -12,6 +12,9 @@ import {
   gapRange,
   groupsOf,
   lineNumber,
+  lookedAtDay,
+  lookedAtGroupsOf,
+  lookedAtKey,
   mismatchCheck,
   mismatchWhere,
   moreLine,
@@ -23,7 +26,16 @@ import {
   signedAmount,
   totalLine,
 } from '../texts'
-import { DOUBTFUL_OWN, GAP, MISMATCHES, needsAttention, rawNeedsAttention } from './fixtures'
+import {
+  DEPOSIT_LOOKED_AT,
+  DOUBTFUL_OWN,
+  GAP,
+  GAP_LOOKED_AT,
+  MISMATCHES,
+  PURCHASE_LOOKED_AT,
+  needsAttention,
+  rawNeedsAttention,
+} from './fixtures'
 
 // es-ES puts a no-break space (U+00A0) before `€`: generated, never typed.
 const NBSP = String.fromCharCode(0xa0)
@@ -137,5 +149,54 @@ describe('needs attention texts', () => {
     expect(new Set(keys).size).toBe(9)
     expect(keys).toContain('balanceMismatches:7')
     expect(keys).toContain('unparsedRows:3')
+  })
+
+  // ─── Feature 44: what was looked at ───────────────────────────────────────
+
+  describe('in another time zone', () => {
+    const original = process.env.TZ
+    afterEach(() => {
+      if (original === undefined) delete process.env.TZ
+      else process.env.TZ = original
+    })
+
+    it('says the day of a mark in the calendar of the browser', () => {
+      // 23:30 UTC on 21 Nov: already 22 Nov in Madrid, still 21 Nov in New York.
+      const lateAt = '2026-11-21T23:30:00.000Z'
+
+      process.env.TZ = 'Europe/Madrid'
+      expect(lookedAtDay(lateAt)).toBe(`Looked at on ${formatDate('2026-11-22')}`)
+      expect(lookedAtDay('2026-11-21T19:04:12.000Z')).toBe('Looked at on 21 Nov 2026')
+
+      process.env.TZ = 'America/New_York'
+      expect(lookedAtDay(lateAt)).toBe(`Looked at on ${formatDate('2026-11-21')}`)
+      // 02:00 UTC on 1 Dec is still 30 Nov there: the month turns back too.
+      expect(lookedAtDay('2026-12-01T02:00:00.000Z')).toBe(
+        `Looked at on ${formatDate('2026-11-30')}`,
+      )
+    })
+  })
+
+  it('orders the looked at groups as the pending ones and leaves out the empty ones', () => {
+    const all = parseNeedsAttention(
+      rawNeedsAttention(
+        {},
+        {
+          gaps: [GAP_LOOKED_AT],
+          uncertainPurchases: [PURCHASE_LOOKED_AT],
+          doubtfulDeposits: [DEPOSIT_LOOKED_AT],
+        },
+      ),
+    ).lookedAt.lists
+    expect(lookedAtGroupsOf(all).map((group) => [group.kind, group.title])).toEqual([
+      ['doubtfulDeposits', 'Doubtful deposit movements'],
+      ['uncertainPurchases', 'Uncertain MyInvestor purchases'],
+      ['gaps', 'Missing data'],
+    ])
+    const [gaps] = lookedAtGroupsOf({ ...all, uncertainPurchases: [], doubtfulDeposits: [] })
+    expect(gaps?.kind).toBe('gaps')
+    expect(gaps?.entries.map((one) => [one.kind, one.mark.id])).toEqual([['gaps', 13]])
+    expect(lookedAtGroupsOf({ uncertainPurchases: [], doubtfulDeposits: [], gaps: [] })).toEqual([])
+    expect(lookedAtKey({ id: 13 })).toBe('lookedAt:13')
   })
 })

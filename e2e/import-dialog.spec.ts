@@ -412,6 +412,8 @@ test('shows what is new to look at after an import and goes to Needs attention',
         ambiguousTransfers: [NEW_GROUP],
         gaps: [OLD_GAP],
         total: 3,
+        // Nothing looked at (feature 44): the block comes always.
+        checked: { uncertainPurchases: [], doubtfulDeposits: [], gaps: [], total: 0 },
       },
     }),
   )

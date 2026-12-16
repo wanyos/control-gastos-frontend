@@ -2,12 +2,13 @@ import { test, expect } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
 
 // The screen of what needs your attention (feature 43) in a real browser: reached from
-// the menu, a balance mismatch marked as reviewed, and gone.
+// the menu, a balance mismatch marked as reviewed, and gone. Feature 44: an uncertain
+// purchase marked as looked at with a note, seen apart, and its mark removed.
 //
 // There is no backend: every /api call is answered with page.route. The first route
 // aborts ANY /api call (later routes win) and writes it down in a list each test checks
 // to be empty at the end. The dev server proxies /api to a real backend on :3000, so
-// without that first route the PATCH of this file would really be sent.
+// without that first route the PATCH, POST and DELETE of this file would really be sent.
 //
 // Invented data, with the shape of the contract's example: account numbers are zeros but
 // the last four digits, names and descriptions say «inventado». The banks are real names.
@@ -144,20 +145,87 @@ async function prepare(page: Page): Promise<Watch> {
     })
   })
 
-  // What needs your attention: a purchase, two mismatches and a stretch.
+  // The marks of what was looked at, kept by this test as the backend would keep them.
+  const marks: { id: number; movementId: number; note: string | null; checkedAt: string }[] = []
+
+  // What needs your attention: a purchase, two mismatches and a stretch; the purchase
+  // leaves the pending list and goes to `checked` while it has a mark.
   await page.route('**/api/needs-attention', (route) => {
     if (route.request().method() !== 'GET') return stop(route)
     watch.reads += 1
+    const mark = marks.find((one) => one.movementId === UNCERTAIN_PURCHASE.id)
     const lists = {
       ownershipDoubtful: [],
-      uncertainPurchases: [UNCERTAIN_PURCHASE],
+      uncertainPurchases: mark === undefined ? [UNCERTAIN_PURCHASE] : [],
       doubtfulDeposits: [],
       balanceMismatches: mismatches,
       unparsedRows: [],
       ambiguousTransfers: [],
       gaps: [GAP],
     }
-    return route.fulfill({ json: { ...lists, total: 2 + mismatches.length } })
+    const lookedAt =
+      mark === undefined
+        ? []
+        : [
+            {
+              ...UNCERTAIN_PURCHASE,
+              check: { id: mark.id, note: mark.note, checkedAt: mark.checkedAt },
+            },
+          ]
+    return route.fulfill({
+      json: {
+        ...lists,
+        total: lists.uncertainPurchases.length + mismatches.length + lists.gaps.length,
+        checked: {
+          uncertainPurchases: lookedAt,
+          doubtfulDeposits: [],
+          gaps: [],
+          total: lookedAt.length,
+        },
+      },
+    })
+  })
+
+  // Marking the purchase as looked at: 201 with the mark saved.
+  await page.route('**/api/needs-attention/checks', (route) => {
+    const request = route.request()
+    if (request.method() !== 'POST') return stop(route)
+    const body = request.postDataJSON() as Raw
+    if (body.list !== 'uncertainPurchases' || body.movementId !== UNCERTAIN_PURCHASE.id) {
+      return stop(route)
+    }
+    const saved = {
+      id: 31,
+      movementId: UNCERTAIN_PURCHASE.id as number,
+      note: typeof body.note === 'string' ? body.note : null,
+      checkedAt: '2026-12-08T10:15:32.000Z',
+    }
+    marks.push(saved)
+    return route.fulfill({
+      status: 201,
+      json: {
+        id: saved.id,
+        list: 'uncertainPurchases',
+        movementId: saved.movementId,
+        accountId: null,
+        productId: null,
+        from: null,
+        to: null,
+        note: saved.note,
+        checkedAt: saved.checkedAt,
+      },
+    })
+  })
+
+  // Removing a mark: 204, and the purchase is pending again.
+  await page.route('**/api/needs-attention/checks/*', (route) => {
+    const request = route.request()
+    if (request.method() !== 'DELETE') return stop(route)
+    const id = Number(new URL(request.url()).pathname.split('/').at(-1))
+    const index = marks.findIndex((one) => one.id === id)
+    if (index === -1) return stop(route)
+    marks.splice(index, 1)
+    return route.fulfill({ status: 204, body: '' })
   })
 
   // Marking a mismatch as reviewed: it answers the mismatch and drops it from the list.
@@ -220,6 +288,59 @@ test('opens Needs attention from the menu, marks a balance mismatch as reviewed 
       path: '/api/import/warnings/balance-mismatches/7',
       body: { status: 'reviewed' },
     },
+  ])
+  expect(watch.aborted).toEqual([])
+  expect(watch.pageErrors).toEqual([])
+  expect(watch.consoleErrors).toEqual([])
+})
+
+test('marks an uncertain purchase as looked at with a note, sees it apart and removes the mark', async ({
+  page,
+}) => {
+  const watch = await prepare(page)
+
+  await page.goto('/needs-attention')
+  await expect(page.getByTestId('needs-attention-total')).toHaveText('4 things to look at')
+  await expect(page.getByTestId('looked-at-section')).toHaveCount(0)
+
+  const purchase = page.locator('[data-key="uncertainPurchases:5207"]')
+  await purchase.getByTestId('item-mark-looked-at').click()
+  await purchase.getByLabel('Note (optional)').fill('aportación de cada mes, inventado')
+  await purchase.getByTestId('looked-at-save').click()
+
+  // Out of pending and of the total; apart, with its note and its day.
+  await expect(page.getByTestId('needs-attention-total')).toHaveText('3 things to look at')
+  await expect(purchase).toHaveCount(0)
+  const section = page.getByTestId('looked-at-section')
+  await expect(section.getByTestId('looked-at-title')).toHaveText('Already looked at')
+  await expect(section.getByTestId('looked-at-count')).toHaveText('1')
+  const marked = section.locator('[data-key="lookedAt:31"]')
+  await expect(marked.getByTestId('item-description')).toHaveText('FONDO INVENTADO GLOBAL INDX')
+  await expect(marked.getByTestId('item-looked-at-note')).toHaveText(
+    'aportación de cada mes, inventado',
+  )
+  await expect(marked.getByTestId('item-looked-at-day')).toHaveText('Looked at on 8 Dec 2026')
+
+  await marked.getByTestId('item-remove-mark').click()
+
+  // Back in pending and in the total; the section goes, as nothing is looked at.
+  await expect(page.getByTestId('needs-attention-total')).toHaveText('4 things to look at')
+  await expect(purchase.getByTestId('item-mark-looked-at')).toHaveText('Mark as looked at')
+  await expect(section).toHaveCount(0)
+
+  // A read on opening and one after each write; the only writes are the POST and the DELETE.
+  expect(watch.reads).toBe(3)
+  expect(watch.writes).toEqual([
+    {
+      method: 'POST',
+      path: '/api/needs-attention/checks',
+      body: {
+        list: 'uncertainPurchases',
+        movementId: 5207,
+        note: 'aportación de cada mes, inventado',
+      },
+    },
+    { method: 'DELETE', path: '/api/needs-attention/checks/31', body: undefined },
   ])
   expect(watch.aborted).toEqual([])
   expect(watch.pageErrors).toEqual([])

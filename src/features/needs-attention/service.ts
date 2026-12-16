@@ -1,5 +1,7 @@
 // Data access of what needs your attention (feature 43): the read of
 // `GET /api/needs-attention` and the two PATCHes that mark a stored warning as reviewed.
+// Feature 44 adds the `checked` block of the read, and the POST and DELETE of the marks
+// of what was looked at.
 // The raw answers are mapped with the shared boundary checks, so a contract drift
 // surfaces as a ValidationError naming the failing field. The lists parser is exported
 // on its own: the import report reads the same seven lists inside its `needsAttention`.
@@ -12,10 +14,13 @@ import type { RawObject, Validators } from '@/shared/validation'
 
 import type {
   AmbiguousGroup,
+  LookedAtLists,
+  LookedAtMark,
   MissingDataPeriod,
   NeedsAttention,
   NeedsAttentionKind,
   NeedsAttentionLists,
+  PendingLookable,
   PendingMismatch,
   PendingUnreadLine,
   ReviewableFile,
@@ -24,10 +29,13 @@ import type {
 export const NEEDS_ATTENTION_PATH = '/api/needs-attention'
 export const MISMATCH_REVIEW_PATH = '/api/import/warnings/balance-mismatches'
 export const UNREAD_LINE_REVIEW_PATH = '/api/import/warnings/unparsed-rows'
+/** The backend's route for the marks of what was looked at, as it is named there. */
+export const LOOKED_AT_PATH = '/api/needs-attention/checks'
 
 const readChecks = createValidators(`GET ${NEEDS_ATTENTION_PATH}`)
 const mismatchChecks = createValidators(`PATCH ${MISMATCH_REVIEW_PATH}/:id`)
 const unreadLineChecks = createValidators(`PATCH ${UNREAD_LINE_REVIEW_PATH}/:id`)
+const lookedAtValidators = createValidators(`POST ${LOOKED_AT_PATH}`)
 
 /** The seven keys of the contract, all required. */
 export const LIST_KEYS: readonly NeedsAttentionKind[] = [
@@ -153,7 +161,44 @@ export function countOf(lists: NeedsAttentionLists): number {
   return LIST_KEYS.reduce((sum, key) => sum + lists[key].length, 0)
 }
 
-/** Maps `GET /api/needs-attention`, or throws ValidationError (also when `total` does not add up). */
+function parseMark(v: Validators, raw: unknown, path: string): LookedAtMark {
+  const mark = v.asObject(raw, path)
+  return {
+    id: v.asInteger(mark.id, `${path}.id`),
+    note: mark.note === null ? null : v.asString(mark.note, `${path}.note`),
+    at: v.asText(mark.checkedAt, `${path}.checkedAt`),
+  }
+}
+
+/**
+ * The `checked` block, required (feature 44, R1): its three lists read as the pending
+ * ones, each element with its `check`, and a `total` that adds them up.
+ */
+function parseLookedAt(v: Validators, rawBlock: unknown): NeedsAttention['lookedAt'] {
+  const block = v.asObject(rawBlock, 'checked')
+  const list = <T>(key: keyof LookedAtLists, read: (raw: unknown, at: string) => T) =>
+    v.asArray(block[key], `checked.${key}`).map((item, i) => {
+      const at = `checked.${key}[${i}]`
+      return { item: read(item, at), mark: parseMark(v, v.asObject(item, at).check, `${at}.check`) }
+    })
+  const movement = (item: unknown, at: string) => parseMovement(v, item, at, 'required')
+  const lists: LookedAtLists = {
+    uncertainPurchases: list('uncertainPurchases', movement),
+    doubtfulDeposits: list('doubtfulDeposits', movement),
+    gaps: list('gaps', (item, at) => parseGap(v, item, at)),
+  }
+  const total = v.asInteger(block.total, 'checked.total')
+  const sum = lists.uncertainPurchases.length + lists.doubtfulDeposits.length + lists.gaps.length
+  if (total !== sum) {
+    v.reject('checked.total', `the sum of the three lists (${sum})`)
+  }
+  return { lists, total }
+}
+
+/**
+ * Maps `GET /api/needs-attention`, or throws ValidationError (also when `total` or
+ * `checked.total` do not add up, or `checked` is missing).
+ */
 export function parseNeedsAttention(raw: unknown): NeedsAttention {
   const v = readChecks
   const body = v.asObject(raw, 'response')
@@ -163,7 +208,7 @@ export function parseNeedsAttention(raw: unknown): NeedsAttention {
   if (total !== sum) {
     v.reject('total', `the sum of the seven lists (${sum})`)
   }
-  return { lists, total }
+  return { lists, total, lookedAt: parseLookedAt(v, body.checked) }
 }
 
 /** Reads what needs your attention. Read only: no side effects on the backend. */
@@ -198,4 +243,53 @@ export async function markUnreadLineReviewed(id: number, client: HttpClient = ht
     await client<unknown>(`${UNREAD_LINE_REVIEW_PATH}/${id}`, patch(REVIEWED)),
     id,
   )
+}
+
+// ─── The marks of what was looked at (feature 44) ───────────────────────────
+
+/**
+ * The exact body of the POST (R5): the list, what identifies the element and the note,
+ * trimmed, only when something is left. Nothing else: the contract answers 400 to any
+ * other field.
+ */
+export function lookedAtBody(entry: PendingLookable, note: string): Record<string, unknown> {
+  const body: Record<string, unknown> = { list: entry.kind }
+  if (entry.kind === 'gaps') {
+    if (entry.item.accountId !== null) {
+      body.accountId = entry.item.accountId
+    } else {
+      body.productId = entry.item.productId
+    }
+    body.from = entry.item.from
+    body.to = entry.item.to
+  } else {
+    body.movementId = entry.item.id
+  }
+  const trimmed = note.trim()
+  if (trimmed !== '') body.note = trimmed
+  return body
+}
+
+/** Marks one pending element as looked at. The answer must be a mark of that same list. */
+export async function markLookedAt(
+  entry: PendingLookable,
+  note: string,
+  client: HttpClient = http,
+): Promise<void> {
+  const v = lookedAtValidators
+  const raw = await client<unknown>(LOOKED_AT_PATH, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(lookedAtBody(entry, note)),
+  })
+  const saved = v.asObject(raw, 'response')
+  v.asInteger(saved.id, 'id')
+  if (saved.list !== entry.kind) {
+    v.reject('list', entry.kind)
+  }
+}
+
+/** Removes one mark: its element goes back to pending, if it is still detected. */
+export async function removeLookedAt(markId: number, client: HttpClient = http): Promise<void> {
+  await client<unknown>(`${LOOKED_AT_PATH}/${markId}`, { method: 'DELETE' })
 }

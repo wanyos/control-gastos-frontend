@@ -76,10 +76,31 @@ export interface NeedsAttentionLists {
   gaps: MissingDataPeriod[]
 }
 
+/** The three kinds that can be marked as looked at (feature 44). */
+export type LookedAtKind = 'uncertainPurchases' | 'doubtfulDeposits' | 'gaps'
+
+/** The mark of an element looked at (`check` of the contract). */
+export interface LookedAtMark {
+  /** The id `DELETE` takes to remove the mark. */
+  id: number
+  note: string | null
+  /** `checkedAt`, ISO as it comes. */
+  at: string
+}
+
+/** What is detected and marked as looked at, apart from what is pending (`checked`). */
+export interface LookedAtLists {
+  uncertainPurchases: { item: Movement; mark: LookedAtMark }[]
+  doubtfulDeposits: { item: Movement; mark: LookedAtMark }[]
+  gaps: { item: MissingDataPeriod; mark: LookedAtMark }[]
+}
+
 export interface NeedsAttention {
   lists: NeedsAttentionLists
   /** The sum of the lengths of the seven lists (checked when read). */
   total: number
+  /** The `checked` block: what was looked at, which `total` does not count. */
+  lookedAt: { lists: LookedAtLists; total: number }
 }
 
 export type NeedsAttentionKind = keyof NeedsAttentionLists
@@ -91,3 +112,11 @@ export type ReviewableKind = 'balanceMismatches' | 'unparsedRows'
 export type NeedsAttentionEntry = {
   [K in NeedsAttentionKind]: { kind: K; item: NeedsAttentionLists[K][number] }
 }[NeedsAttentionKind]
+
+/** One pending element of the three kinds that can be marked as looked at. */
+export type PendingLookable = Extract<NeedsAttentionEntry, { kind: LookedAtKind }>
+
+/** One element of what was looked at, with its list. */
+export type LookedAtEntry = {
+  [K in LookedAtKind]: { kind: K; item: LookedAtLists[K][number]['item']; mark: LookedAtMark }
+}[LookedAtKind]

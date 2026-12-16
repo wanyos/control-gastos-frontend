@@ -2627,6 +2627,163 @@
           "comando": "grep -qF \"reads no doubtful movements around an import\" src/features/import/__tests__/store.spec.ts && pnpm exec vitest run src/features/import/__tests__/store.spec.ts -t \"reads no doubtful movements around an import\""
         }
       ]
+    },
+    {
+      "id": 44,
+      "name": "needs-attention-looked-at",
+      "title": "Dar por mirado lo que no se puede resolver desde la app, y quitar esa marca",
+      "sdd": true,
+      "status": "done",
+      "intent": {
+        "que_quiero": "En cada elemento de los tres tipos que hoy no se pueden resolver desde la app (compras de MyInvestor sin certeza, movimientos de depósito dudosos y tramos sin datos), poder darlo por mirado, con una nota si quiero. Ver aparte lo que ya di por mirado y poder quitar la marca. Que lo demás se siga resolviendo como hasta ahora. Que la app no marque nada sola.",
+        "por_que": "Continuación de la idea 6 de ../docs/ideas-de-mejora.md. Hoy hay 14 pendientes que no tienen forma de resolverse desde la app (9 compras de MyInvestor sin certeza y 5 tramos sin datos en productos); se quedan siempre en la lista y esconden lo que de verdad es nuevo. El backend ya permite darlos por mirados (su feature 73, 2026-12-06: POST y DELETE /api/needs-attention/checks y el bloque checked de GET /api/needs-attention).",
+        "como_se_que_esta_bien": [
+          "En cada compra de MyInvestor sin certeza, cada movimiento de depósito dudoso y cada tramo sin datos de la pantalla Needs attention hay una forma de darlo por mirado.",
+          "Al darlo por mirado puedo escribir una nota, o no escribir nada.",
+          "Al darlo por mirado, sale de la lista de pendientes, el total de pendientes baja en uno y el elemento aparece en un apartado aparte de lo ya mirado.",
+          "En el apartado de lo ya mirado veo cada elemento con su nota (si la puse) y el día en que lo marqué. [propuesto por el leader: la fecha la da el backend]",
+          "Desde el apartado de lo ya mirado puedo quitar la marca, y el elemento vuelve a la lista de pendientes y al total.",
+          "Los otros cuatro tipos (dudosos de cuenta propia, traspasos por enlazar, descuadres y filas sin leer) se siguen resolviendo como hasta ahora y no tienen forma de darlos por mirados.",
+          "Nada se da por mirado ni se desmarca sin que yo lo pida: abrir la pantalla o importar no marca nada.",
+          "Si un tramo sin datos que marqué cambia (llega el archivo de un mes de en medio y el tramo se parte o se acorta), lo que queda vuelve a salir como pendiente. [propuesto por el leader: es como funciona el backend; la app solo lo enseña]",
+          "Si algo marcado se resuelve solo (llega la foto del mes que faltaba), deja de salir también en el apartado de lo ya mirado. [propuesto por el leader: lo hace el backend; no es la app marcando nada]",
+          "Si no se puede guardar o quitar una marca, la pantalla lo dice y el elemento se queda donde estaba. Si la lista había cambiado mientras tanto (ya estaba marcado o ya no existe), lo dice y la vuelve a leer. [propuesto por el leader]",
+          "Si no he dado nada por mirado, el apartado de lo ya mirado no sale o dice que está vacío. [propuesto por el leader]",
+          "Con mis datos de hoy: 14 pendientes de esos tipos (9 compras de MyInvestor sin certeza y 5 tramos sin datos) y nada dado por mirado (comprobado por el leader el 2026-12-07 contra GET /api/needs-attention).",
+          "Textos en inglés, en el tema oscuro, y ./init.sh y pnpm build en verde. [propuesto por el leader]: estándar del proyecto"
+        ],
+        "que_no_quiero": [
+          "Que la app marque nada sola.",
+          "Cambiar cómo se resuelven los otros cuatro tipos.",
+          "Cambiar ninguna suma ni ninguna cifra de otras pantallas. [propuesto por el leader: el backend garantiza que la marca no cambia sumas]",
+          "Tocar el apartado Needs attention del informe de la importación: lo marcado ya no sale ahí ni cuenta, porque lo aparta el backend. [propuesto por el leader]",
+          "Editar la nota de una marca ya puesta: el backend no lo permite; para cambiarla, se quita la marca y se vuelve a poner. [propuesto por el leader]"
+        ],
+        "delego_en_agente": [
+          "Dónde va el apartado de lo ya mirado (al final de la misma pantalla, plegado, o en otro sitio) y cómo se pide la nota. [propuesto por el leader]",
+          "Si dar por mirado o quitar la marca pide confirmación o se hace con un clic. [propuesto por el leader]",
+          "Los textos exactos en inglés, con su traducción en la hoja de decisiones."
+        ],
+        "respuestas_del_humano": [
+          "Del 2026-12-07: pidió la feature (continuación de la idea 6) y un borrador para revisarlo.",
+          "Del 2026-12-07: aprobó el borrador (progress/explorations/needs-attention-looked-at-borrador.md), incluido el nombre interno needs-attention-looked-at.",
+          "Del 2026-12-07: el leader comprobó en el navegador, con el backend F73 en marcha, que la pantalla de la F43 sigue funcionando con el bloque nuevo checked (14 pendientes, sin errores en consola).",
+          "Del 2026-12-08: aprobó la hoja de decisiones (specs/44-needs-attention-looked-at/decisions.md) sin cambios."
+        ]
+      },
+      "acceptance": [
+        "En cada compra de MyInvestor sin certeza, cada movimiento de depósito dudoso y cada tramo sin datos de la pantalla Needs attention hay una forma de darlo por mirado.",
+        "Al darlo por mirado puedo escribir una nota, o no escribir nada.",
+        "Al darlo por mirado, sale de la lista de pendientes, el total de pendientes baja en uno y el elemento aparece en un apartado aparte de lo ya mirado.",
+        "En el apartado de lo ya mirado veo cada elemento con su nota (si la puse) y el día en que lo marqué. [propuesto por el leader: la fecha la da el backend]",
+        "Desde el apartado de lo ya mirado puedo quitar la marca, y el elemento vuelve a la lista de pendientes y al total.",
+        "Los otros cuatro tipos (dudosos de cuenta propia, traspasos por enlazar, descuadres y filas sin leer) se siguen resolviendo como hasta ahora y no tienen forma de darlos por mirados.",
+        "Nada se da por mirado ni se desmarca sin que yo lo pida: abrir la pantalla o importar no marca nada.",
+        "Si un tramo sin datos que marqué cambia (llega el archivo de un mes de en medio y el tramo se parte o se acorta), lo que queda vuelve a salir como pendiente. [propuesto por el leader: es como funciona el backend; la app solo lo enseña]",
+        "Si algo marcado se resuelve solo (llega la foto del mes que faltaba), deja de salir también en el apartado de lo ya mirado. [propuesto por el leader: lo hace el backend; no es la app marcando nada]",
+        "Si no se puede guardar o quitar una marca, la pantalla lo dice y el elemento se queda donde estaba. Si la lista había cambiado mientras tanto (ya estaba marcado o ya no existe), lo dice y la vuelve a leer. [propuesto por el leader]",
+        "Si no he dado nada por mirado, el apartado de lo ya mirado no sale o dice que está vacío. [propuesto por el leader]",
+        "Con mis datos de hoy: 14 pendientes de esos tipos (9 compras de MyInvestor sin certeza y 5 tramos sin datos) y nada dado por mirado (comprobado por el leader el 2026-12-07 contra GET /api/needs-attention).",
+        "Textos en inglés, en el tema oscuro, y ./init.sh y pnpm build en verde. [propuesto por el leader]: estándar del proyecto"
+      ],
+      "checks": [
+        {
+          "descripcion": "En cada compra de MyInvestor sin certeza, cada movimiento de depósito dudoso y cada tramo sin datos de la pantalla Needs attention hay una forma de darlo por mirado.",
+          "comando": "grep -qF \"offers Mark as looked at on uncertain purchases, doubtful deposits and missing data\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"offers Mark as looked at on uncertain purchases, doubtful deposits and missing data\""
+        },
+        {
+          "descripcion": "Al darlo por mirado puedo escribir una nota, o no escribir nada.",
+          "comando": "grep -qF \"asks for an optional note and sends nothing until Save\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"asks for an optional note and sends nothing until Save\""
+        },
+        {
+          "descripcion": "Al darlo por mirado puedo escribir una nota, o no escribir nada.",
+          "comando": "grep -qF \"sends the list, what identifies the item and the note, and nothing else\" src/features/needs-attention/__tests__/service.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/service.spec.ts -t \"sends the list, what identifies the item and the note, and nothing else\""
+        },
+        {
+          "descripcion": "Al darlo por mirado puedo escribir una nota, o no escribir nada.",
+          "comando": "grep -qF \"the note field takes 500 characters at most\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"the note field takes 500 characters at most\""
+        },
+        {
+          "descripcion": "Al darlo por mirado, sale de la lista de pendientes, el total de pendientes baja en uno y el elemento aparece en un apartado aparte de lo ya mirado.",
+          "comando": "grep -qF \"marking as looked at reads the list again and paints what it says\" src/features/needs-attention/__tests__/store.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/store.spec.ts -t \"marking as looked at reads the list again and paints what it says\""
+        },
+        {
+          "descripcion": "Al darlo por mirado, sale de la lista de pendientes, el total de pendientes baja en uno y el elemento aparece en un apartado aparte de lo ya mirado.",
+          "comando": "grep -qF \"shows what was looked at apart, under what is pending\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"shows what was looked at apart, under what is pending\""
+        },
+        {
+          "descripcion": "Al darlo por mirado, sale de la lista de pendientes, el total de pendientes baja en uno y el elemento aparece en un apartado aparte de lo ya mirado.",
+          "comando": "grep -qF \"marks an uncertain purchase as looked at with a note, sees it apart and removes the mark\" e2e/needs-attention.spec.ts && pnpm exec playwright test e2e/needs-attention.spec.ts --project=chromium -g \"marks an uncertain purchase as looked at with a note, sees it apart and removes the mark\""
+        },
+        {
+          "descripcion": "En el apartado de lo ya mirado veo cada elemento con su nota (si la puse) y el día en que lo marqué. [propuesto por el leader: la fecha la da el backend]",
+          "comando": "grep -qF \"shows each looked at item with its note and the day\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"shows each looked at item with its note and the day\""
+        },
+        {
+          "descripcion": "En el apartado de lo ya mirado veo cada elemento con su nota (si la puse) y el día en que lo marqué. [propuesto por el leader: la fecha la da el backend]",
+          "comando": "grep -qF \"says the day of a mark in the calendar of the browser\" src/features/needs-attention/__tests__/texts.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/texts.spec.ts -t \"says the day of a mark in the calendar of the browser\""
+        },
+        {
+          "descripcion": "En el apartado de lo ya mirado veo cada elemento con su nota (si la puse) y el día en que lo marqué. [propuesto por el leader: la fecha la da el backend]",
+          "comando": "grep -qF \"reads the looked at block of the contract example\" src/features/needs-attention/__tests__/service.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/service.spec.ts -t \"reads the looked at block of the contract example\""
+        },
+        {
+          "descripcion": "Desde el apartado de lo ya mirado puedo quitar la marca, y el elemento vuelve a la lista de pendientes y al total.",
+          "comando": "grep -qF \"removes a mark with one click and no question\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"removes a mark with one click and no question\""
+        },
+        {
+          "descripcion": "Desde el apartado de lo ya mirado puedo quitar la marca, y el elemento vuelve a la lista de pendientes y al total.",
+          "comando": "grep -qF \"removes a mark with a DELETE on its id\" src/features/needs-attention/__tests__/service.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/service.spec.ts -t \"removes a mark with a DELETE on its id\""
+        },
+        {
+          "descripcion": "Desde el apartado de lo ya mirado puedo quitar la marca, y el elemento vuelve a la lista de pendientes y al total.",
+          "comando": "grep -qF \"removing a mark reads the list again\" src/features/needs-attention/__tests__/store.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/store.spec.ts -t \"removing a mark reads the list again\""
+        },
+        {
+          "descripcion": "Los otros cuatro tipos (dudosos de cuenta propia, traspasos por enlazar, descuadres y filas sin leer) se siguen resolviendo como hasta ahora y no tienen forma de darlos por mirados.",
+          "comando": "grep -qF \"offers no Mark as looked at on the other four types\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"offers no Mark as looked at on the other four types\""
+        },
+        {
+          "descripcion": "Nada se da por mirado ni se desmarca sin que yo lo pida: abrir la pantalla o importar no marca nada.",
+          "comando": "grep -qF \"opening the screen or trying again sends no mark and removes none\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"opening the screen or trying again sends no mark and removes none\""
+        },
+        {
+          "descripcion": "Nada se da por mirado ni se desmarca sin que yo lo pida: abrir la pantalla o importar no marca nada.",
+          "comando": "grep -qF \"reading again after an import marks nothing\" src/features/needs-attention/__tests__/store.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/store.spec.ts -t \"reading again after an import marks nothing\""
+        },
+        {
+          "descripcion": "Si un tramo sin datos que marqué cambia (llega el archivo de un mes de en medio y el tramo se parte o se acorta), lo que queda vuelve a salir como pendiente. [propuesto por el leader: es como funciona el backend; la app solo lo enseña]",
+          "comando": "grep -qF \"paints only what the last read says\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"paints only what the last read says\""
+        },
+        {
+          "descripcion": "Si algo marcado se resuelve solo (llega la foto del mes que faltaba), deja de salir también en el apartado de lo ya mirado. [propuesto por el leader: lo hace el backend; no es la app marcando nada]",
+          "comando": "grep -qF \"paints only what the last read says\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"paints only what the last read says\""
+        },
+        {
+          "descripcion": "Si no se puede guardar o quitar una marca, la pantalla lo dice y el elemento se queda donde estaba. Si la lista había cambiado mientras tanto (ya estaba marcado o ya no existe), lo dice y la vuelve a leer. [propuesto por el leader]",
+          "comando": "grep -qF \"a failed mark or removal keeps the item where it was and says so\" src/features/needs-attention/__tests__/store.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/store.spec.ts -t \"a failed mark or removal keeps the item where it was and says so\""
+        },
+        {
+          "descripcion": "Si no se puede guardar o quitar una marca, la pantalla lo dice y el elemento se queda donde estaba. Si la lista había cambiado mientras tanto (ya estaba marcado o ya no existe), lo dice y la vuelve a leer. [propuesto por el leader]",
+          "comando": "grep -qF \"when the list had changed it says so and reads it again\" src/features/needs-attention/__tests__/store.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/store.spec.ts -t \"when the list had changed it says so and reads it again\""
+        },
+        {
+          "descripcion": "Si no se puede guardar o quitar una marca, la pantalla lo dice y el elemento se queda donde estaba. Si la lista había cambiado mientras tanto (ya estaba marcado o ya no existe), lo dice y la vuelve a leer. [propuesto por el leader]",
+          "comando": "grep -qF \"says the list had changed above the lists\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"says the list had changed above the lists\""
+        },
+        {
+          "descripcion": "Si no he dado nada por mirado, el apartado de lo ya mirado no sale o dice que está vacío. [propuesto por el leader]",
+          "comando": "grep -qF \"shows no looked at section when nothing is looked at\" src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/NeedsAttentionView.spec.ts -t \"shows no looked at section when nothing is looked at\""
+        },
+        {
+          "descripcion": "Textos en inglés, en el tema oscuro, y ./init.sh y pnpm build en verde. [propuesto por el leader]: estándar del proyecto",
+          "comando": "pnpm type-check && pnpm lint:oxlint:check && pnpm format:check && pnpm test:unit && pnpm build-only && ./init.sh"
+        },
+        {
+          "descripcion": "(añadido) Si la respuesta no trae bien el bloque de lo ya mirado, la pantalla dice que no se pudo cargar y deja reintentar.",
+          "comando": "grep -qF \"rejects a needs attention response without a well formed looked at block\" src/features/needs-attention/__tests__/service.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/service.spec.ts -t \"rejects a needs attention response without a well formed looked at block\""
+        }
+      ]
     }
   ]
 }

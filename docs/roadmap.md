@@ -38,6 +38,16 @@ anteriores debajo (F26). El aviso de lo último hecho y su `Undo` se ven desde d
 estés (F27), los textos repetidos están resueltos (F28) y cada movimiento de depósito
 dice cuánto cuenta (F31). Etapas E0 a E7 cerradas; **la E8 está a medias**.
 
+**Al día el 2026-12-16: 44 features cerradas** (la última, la F44, el 2026-12-08). Desde
+la F31 se añadieron: las reglas propuestas en `Rules` (F33) y ofrecer una regla al
+cambiar una categoría a mano (F34); los dudosos de dinero propio en `Transfers` (F35);
+`My accounts`, la tabla de tus cuentas (F36); `Expenses by category`, que sustituyó a
+`Monthly cost` de la F32 (F37); `Investments`, con lo que gana o pierde cada inversión y
+cada depósito (F38 a F40); el menú lateral en dos grupos (F41); la ventana de las
+últimas importaciones junto a `Import` (F42); y `Needs attention`, lo pendiente de
+mirar tras cada importación, con la opción de dar por mirado lo que no se puede
+resolver desde la app (F43, F44). El detalle de cada una, en `progress/history.md`.
+
 **Sin feature, el 2026-10-16**, en una revisión del humano con Claude: importar
 vuelve a pedir la lista que tienes delante (`Review`, `Movements`, `Transfers` y
 las cuentas del desplegable); un fallo de red al escribir recarga en vez de dar
@@ -497,6 +507,7 @@ datos bancarios reales. No es urgente; es que no estaba.
 | 49 | **`vue-router` se queda en 5.4.0 por una prueba de navegador.** `e2e/category-rules.spec.ts:842` cuenta todo lo que hay en `sessionStorage` para comprobar que el resultado de aplicar las reglas no se guarda ahí. Desde la 5.5, `vue-router` guarda allí su propia clave `vue-router:scroll`, y la prueba falla siempre (`"session": 0` esperado, `1` recibido); la aplicación sigue sin guardar nada. Lo reprodujo el reviewer el 2026-11-21 en una copia con `vue-router` 5.5.1: falla esa prueba y pasan las otras 94 y toda la suite unitaria (`progress/reviews/dependency-upgrade-2026-11-21.md`, punto 9). El 2026-11-30 se probó la 5.5.3: la misma prueba falla 5 de 5 igual (`progress/implementations/dependency-upgrade-2026-11-30.md`). Hay que decidir si esa línea ignora las claves del router o comprueba solo las de la aplicación; mientras no se decida, `vue-router` no se sube | sin dueño |
 | 50 | **Prueba con sus datos reales de la F43**, sin hacer: el apartado `Needs attention` del informe de la importación solo sale importando de verdad, y en la implementación y la revisión estaba prohibido importar contra la base real. Lo que sí se comprobó con datos reales el 2026-12-05 (solo leyendo): la pantalla `Needs attention` enseña los 14 pendientes (9 compras de MyInvestor sin certeza y 5 tramos sin datos). En la próxima importación real, mirar qué dice el apartado `Needs attention` del informe: cuántas cosas nuevas y cuántas pendientes en total, y que el enlace lleva a la pantalla | el humano, en la próxima importación real |
 | 51 | **Las pruebas de navegador dependen de que llegue a tiempo Google Fonts.** El 2026-12-05, en un `./init.sh` completo, falló `e2e/category-rules.spec.ts:793` (F33): midió el resultado de aplicar reglas en `Rules` con la fuente de reserva y en `Review` ya con `JetBrains Mono` (314,5 frente a 343,2 px, mismos valores medidos aparte con y sin la fuente). No viene de la F43: en 18 pasadas completas, con y sin ella, no se repitió. Las fuentes se cargan desde la red (`src/assets/styles/fonts.css`, `display=swap`) y ninguna prueba las espera. Opciones: esperar a `document.fonts.ready` antes de medir en esa prueba, o que las pruebas no dependan de Google Fonts. Detalle en `progress/explorations/e2e-793-f43.md` | sin dueño |
+| 52 | **Prueba con sus datos reales de la F44**, sin hacer: dar por mirado y quitar la marca solo se ha probado con datos inventados (en la implementación y la revisión estaba prohibido escribir en la base real). Con la app: dar por mirada una de las 9 compras de MyInvestor sin certeza con una nota, ver que pasa a `Already looked at` y que el total baja, y quitarle la marca | el humano |
 
 > Los cabos 3, 4 y 5 **no son tuyos**: son del backend. Está aquí porque bloquea bloques
 > de la vista de Patrimonio y la regla de oro del workspace dice que el backend

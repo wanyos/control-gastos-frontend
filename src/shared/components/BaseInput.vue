@@ -8,6 +8,7 @@
         :type="type"
         :value="modelValue"
         :placeholder="placeholder"
+        :maxlength="maxlength"
         :aria-invalid="invalid || undefined"
         class="h-9 w-full min-w-0 rounded-md border bg-surface-card px-3 text-sm text-ink-strong shadow-xs placeholder:text-ink-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         :class="invalid ? 'border-negative' : 'border-line-default'"
@@ -34,8 +35,10 @@ withDefaults(
     /** Shown under the field; painted as an error when `invalid`. */
     hint?: string
     invalid?: boolean
+    /** At most this many characters; no cap when not given. */
+    maxlength?: number
   }>(),
-  { type: 'text', placeholder: undefined, hint: undefined, invalid: false },
+  { type: 'text', placeholder: undefined, hint: undefined, invalid: false, maxlength: undefined },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [string] }>()

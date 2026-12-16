@@ -13,6 +13,10 @@ import { ownershipLine } from '@/shared/ownership'
 
 import type {
   AmbiguousGroupMovement,
+  LookedAtEntry,
+  LookedAtKind,
+  LookedAtLists,
+  LookedAtMark,
   MissingDataPeriod,
   NeedsAttentionEntry,
   NeedsAttentionKind,
@@ -228,3 +232,69 @@ export function movementsLink(movement: Movement): {
 }
 
 export const TRANSFERS_LINK = { name: 'transfers' } as const
+
+// ─── What was looked at (feature 44, design §4.1) ───────────────────────────
+
+export const MARK_LOOKED_AT = 'Mark as looked at'
+export const NOTE_LABEL = 'Note (optional)'
+/** The backend's cap for a note: more would be a 400. */
+export const NOTE_MAX = 500
+export const SAVE = 'Save'
+export const CANCEL = 'Cancel'
+export const LOOKED_AT_TITLE = 'Already looked at'
+export const REMOVE_MARK = 'Remove mark'
+export const LOOK_FAILED = "Couldn't save it as looked at."
+export const REMOVE_FAILED = "Couldn't remove the mark."
+export const LIST_CHANGED = 'The list had changed, so it has been read again.'
+
+/**
+ * The kinds that can be marked as looked at. Today the same three as `UNRESOLVABLE`, but
+ * it says something else: what the backend lets you mark.
+ */
+export const LOOKABLE: ReadonlySet<NeedsAttentionKind> = new Set<NeedsAttentionKind>([
+  'uncertainPurchases',
+  'doubtfulDeposits',
+  'gaps',
+])
+
+const pad = (value: number): string => String(value).padStart(2, '0')
+
+/** `Looked at on 21 Nov 2026`: the day of the mark in the calendar of the browser. */
+export function lookedAtDay(at: string): string {
+  const when = new Date(at)
+  const day = `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`
+  return `Looked at on ${formatDate(day)}`
+}
+
+export interface LookedAtGroup {
+  kind: LookedAtKind
+  title: string
+  entries: LookedAtEntry[]
+}
+
+function lookedAtEntriesOf(lists: LookedAtLists, kind: LookedAtKind): LookedAtEntry[] {
+  switch (kind) {
+    case 'uncertainPurchases':
+      return lists.uncertainPurchases.map(({ item, mark }) => ({ kind, item, mark }))
+    case 'doubtfulDeposits':
+      return lists.doubtfulDeposits.map(({ item, mark }) => ({ kind, item, mark }))
+    case 'gaps':
+      return lists.gaps.map(({ item, mark }) => ({ kind, item, mark }))
+  }
+}
+
+const isLookable = (kind: NeedsAttentionKind): kind is LookedAtKind => LOOKABLE.has(kind)
+
+/** The groups of what was looked at: the order and titles of `GROUP_ORDER`, none empty. */
+export function lookedAtGroupsOf(lists: LookedAtLists): LookedAtGroup[] {
+  return GROUP_ORDER.flatMap(({ kind, title }) => {
+    if (!isLookable(kind)) return []
+    const entries = lookedAtEntriesOf(lists, kind)
+    return entries.length === 0 ? [] : [{ kind, title, entries }]
+  })
+}
+
+/** The key the store keeps for a removal in flight or a failed one. */
+export function lookedAtKey(mark: Pick<LookedAtMark, 'id'>): string {
+  return `lookedAt:${mark.id}`
+}

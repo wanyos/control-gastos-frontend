@@ -21,7 +21,10 @@
           :read-only="readOnly"
           :marking="marking.has(entryKey(entry))"
           :mark-failed="markErrors.has(entryKey(entry))"
+          :looking="looking.has(entryKey(entry))"
+          :look-failed="lookErrors.has(entryKey(entry))"
           @mark="(kind, id) => emit('mark', kind, id)"
+          @look="(lookable, note) => emit('look', lookable, note)"
         />
       </ul>
       <p v-if="group.more !== null" class="text-sm text-ink-muted" data-test="group-more">
@@ -34,13 +37,14 @@
 <script setup lang="ts">
 // The groups of what needs your attention (feature 43, design §4.2): one per type with
 // something, in a fixed order, each with its title and its number. The screen and the
-// import report both paint them; the report passes `readOnly` and a `limit`.
+// import report both paint them; the report passes `readOnly` and a `limit`, and then
+// nothing of feature 44 shows (R14).
 import { computed } from 'vue'
 
 import BaseBadge from '@/shared/components/BaseBadge.vue'
 
 import { entryKey, groupsOf } from '../texts'
-import type { NeedsAttentionLists, ReviewableKind } from '../types'
+import type { NeedsAttentionLists, PendingLookable, ReviewableKind } from '../types'
 import NeedsAttentionItem from './NeedsAttentionItem.vue'
 
 const props = withDefaults(
@@ -51,11 +55,24 @@ const props = withDefaults(
     limit?: number | null
     marking?: ReadonlySet<string>
     markErrors?: ReadonlySet<string>
+    /** Keys of the elements whose POST of a mark is in flight / failed (feature 44). */
+    looking?: ReadonlySet<string>
+    lookErrors?: ReadonlySet<string>
   }>(),
-  { readOnly: false, limit: null, marking: () => new Set(), markErrors: () => new Set() },
+  {
+    readOnly: false,
+    limit: null,
+    marking: () => new Set(),
+    markErrors: () => new Set(),
+    looking: () => new Set(),
+    lookErrors: () => new Set(),
+  },
 )
 
-const emit = defineEmits<{ mark: [kind: ReviewableKind, id: number] }>()
+const emit = defineEmits<{
+  mark: [kind: ReviewableKind, id: number]
+  look: [entry: PendingLookable, note: string]
+}>()
 
 const groups = computed(() => groupsOf(props.lists, props.limit))
 </script>

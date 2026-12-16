@@ -24,6 +24,32 @@
         <span v-if="cannotResolve" class="text-xs text-ink-muted" data-test="item-cannot-resolve">
           {{ CANNOT_RESOLVE }}
         </span>
+        <template v-if="mark !== null">
+          <span
+            v-if="mark.note !== null"
+            lang="es"
+            class="break-words text-sm text-ink-body"
+            data-test="item-looked-at-note"
+          >
+            {{ mark.note }}
+          </span>
+          <span class="text-xs text-ink-muted" data-test="item-looked-at-day">
+            {{ lookedAtDay(mark.at) }}
+          </span>
+        </template>
+        <LookedAtNoteForm
+          v-if="isFormOpen"
+          class="mt-2"
+          :saving="looking"
+          @save="look"
+          @cancel="isFormOpen = false"
+        />
+        <span v-if="lookFailed" class="text-sm text-negative" data-test="item-look-failed">
+          {{ LOOK_FAILED }}
+        </span>
+        <span v-if="removeFailed" class="text-sm text-negative" data-test="item-remove-failed">
+          {{ REMOVE_FAILED }}
+        </span>
       </div>
       <div class="flex shrink-0 flex-col items-end gap-2">
         <span
@@ -42,13 +68,32 @@
           {{ OPEN_TRANSFERS }}
         </RouterLink>
         <RouterLink
-          v-if="!readOnly && entry.kind === 'doubtfulDeposits'"
+          v-if="!readOnly && mark === null && entry.kind === 'doubtfulDeposits'"
           :to="movementsLink(movement)"
           class="text-sm"
           data-test="item-see-in-movements"
         >
           {{ SEE_IN_MOVEMENTS }}
         </RouterLink>
+        <BaseButton
+          v-if="canLook && !isFormOpen"
+          variant="secondary"
+          size="sm"
+          data-test="item-mark-looked-at"
+          @click="isFormOpen = true"
+        >
+          {{ MARK_LOOKED_AT }}
+        </BaseButton>
+        <BaseButton
+          v-if="canRemove && mark !== null"
+          variant="secondary"
+          size="sm"
+          :loading="removing"
+          data-test="item-remove-mark"
+          @click="emit('remove', mark.id)"
+        >
+          {{ REMOVE_MARK }}
+        </BaseButton>
       </div>
     </template>
 
@@ -149,10 +194,55 @@
           {{ gapName(entry.item) }}
         </span>
         <span class="text-sm text-warning" data-test="item-range">{{ gapRange(entry.item) }}</span>
-        <span v-if="!readOnly" class="text-xs text-ink-muted" data-test="item-cannot-resolve">
+        <span v-if="cannotResolve" class="text-xs text-ink-muted" data-test="item-cannot-resolve">
           {{ CANNOT_RESOLVE }}
         </span>
+        <template v-if="mark !== null">
+          <span
+            v-if="mark.note !== null"
+            lang="es"
+            class="break-words text-sm text-ink-body"
+            data-test="item-looked-at-note"
+          >
+            {{ mark.note }}
+          </span>
+          <span class="text-xs text-ink-muted" data-test="item-looked-at-day">
+            {{ lookedAtDay(mark.at) }}
+          </span>
+        </template>
+        <LookedAtNoteForm
+          v-if="isFormOpen"
+          class="mt-2"
+          :saving="looking"
+          @save="look"
+          @cancel="isFormOpen = false"
+        />
+        <span v-if="lookFailed" class="text-sm text-negative" data-test="item-look-failed">
+          {{ LOOK_FAILED }}
+        </span>
+        <span v-if="removeFailed" class="text-sm text-negative" data-test="item-remove-failed">
+          {{ REMOVE_FAILED }}
+        </span>
       </div>
+      <BaseButton
+        v-if="canLook && !isFormOpen"
+        variant="secondary"
+        size="sm"
+        data-test="item-mark-looked-at"
+        @click="isFormOpen = true"
+      >
+        {{ MARK_LOOKED_AT }}
+      </BaseButton>
+      <BaseButton
+        v-if="canRemove && mark !== null"
+        variant="secondary"
+        size="sm"
+        :loading="removing"
+        data-test="item-remove-mark"
+        @click="emit('remove', mark.id)"
+      >
+        {{ REMOVE_MARK }}
+      </BaseButton>
     </template>
   </li>
 </template>
@@ -161,7 +251,9 @@
 // One element of what needs your attention (feature 43, design §4.3): what it is, and on
 // the screen what can be done with it. With `readOnly` (the import report) no link, no
 // button and no «can't be resolved» sentence: the report only shows what there is.
-import { computed } from 'vue'
+// Feature 44: the three kinds that cannot be resolved can be marked as looked at, with an
+// optional note; with a `mark` the element is painted as already looked at.
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import BaseButton from '@/shared/components/BaseButton.vue'
@@ -170,9 +262,14 @@ import type { Movement } from '@/shared/movements'
 
 import {
   CANNOT_RESOLVE,
+  LOOKABLE,
+  LOOK_FAILED,
   MARK_FAILED,
+  MARK_LOOKED_AT,
   MARK_REVIEWED,
   OPEN_TRANSFERS,
+  REMOVE_FAILED,
+  REMOVE_MARK,
   SEE_IN_MOVEMENTS,
   TRANSFERS_LINK,
   UNRESOLVABLE,
@@ -183,6 +280,8 @@ import {
   gapName,
   gapRange,
   lineNumber,
+  lookedAtDay,
+  lookedAtKey,
   mismatchCheck,
   mismatchWhere,
   movementNote,
@@ -190,7 +289,8 @@ import {
   movementsLink,
   signedAmount,
 } from '../texts'
-import type { NeedsAttentionEntry, ReviewableKind } from '../types'
+import type { LookedAtMark, NeedsAttentionEntry, PendingLookable, ReviewableKind } from '../types'
+import LookedAtNoteForm from './LookedAtNoteForm.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -200,13 +300,34 @@ const props = withDefaults(
     marking?: boolean
     /** Its last PATCH failed (R12). */
     markFailed?: boolean
+    /** Set when the element is already looked at (feature 44): painted with its mark. */
+    mark?: LookedAtMark | null
+    /** Its POST of a mark is in flight / failed (feature 44). */
+    looking?: boolean
+    lookFailed?: boolean
+    /** Its DELETE of the mark is in flight / failed (feature 44). */
+    removing?: boolean
+    removeFailed?: boolean
   }>(),
-  { readOnly: false, marking: false, markFailed: false },
+  {
+    readOnly: false,
+    marking: false,
+    markFailed: false,
+    mark: null,
+    looking: false,
+    lookFailed: false,
+    removing: false,
+    removeFailed: false,
+  },
 )
 
-const emit = defineEmits<{ mark: [kind: ReviewableKind, id: number] }>()
+const emit = defineEmits<{
+  mark: [kind: ReviewableKind, id: number]
+  look: [entry: PendingLookable, note: string]
+  remove: [markId: number]
+}>()
 
-const key = computed(() => entryKey(props.entry))
+const key = computed(() => (props.mark === null ? entryKey(props.entry) : lookedAtKey(props.mark)))
 
 const movement = computed<Movement | null>(() => {
   const { entry } = props
@@ -221,5 +342,28 @@ const note = computed(() =>
   movement.value === null ? null : movementNote(props.entry.kind, movement.value),
 )
 
-const cannotResolve = computed(() => !props.readOnly && UNRESOLVABLE.has(props.entry.kind))
+const cannotResolve = computed(
+  () => !props.readOnly && props.mark === null && UNRESOLVABLE.has(props.entry.kind),
+)
+
+/** Pending, on the screen, and of the three kinds the backend lets you mark. */
+const lookable = computed<PendingLookable | null>(() => {
+  const { entry } = props
+  if (props.readOnly || props.mark !== null || !LOOKABLE.has(entry.kind)) return null
+  return entry.kind === 'uncertainPurchases' ||
+    entry.kind === 'doubtfulDeposits' ||
+    entry.kind === 'gaps'
+    ? entry
+    : null
+})
+
+const canLook = computed(() => lookable.value !== null)
+const canRemove = computed(() => !props.readOnly)
+
+/** The note field is open: local to each element, nothing is sent until `Save`. */
+const isFormOpen = ref(false)
+
+function look(text: string): void {
+  if (lookable.value !== null) emit('look', lookable.value, text)
+}
 </script>

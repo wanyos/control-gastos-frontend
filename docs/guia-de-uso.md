@@ -114,7 +114,7 @@ En algunos casos el texto puede ser `Couldn't reach the server.` en lugar de
 | `Rules` | Las reglas que ponen categoría solas según el texto del concepto, y las reglas que propone la aplicación | **Escribe**: crea, cambia y borra reglas; al crearlas, cambiarlas o aplicarlas, pone categoría a muchos movimientos de golpe |
 | `Transfers` | Los traspasos entre tus cuentas que la aplicación tiene enlazados de dos en dos. Desde la feature 35, también los movimientos dudosos de dinero propio: los que solo nombran el banco de una de tus cuentas, para que digas si son tuyos | **Escribe**: enlaza y desenlaza dos movimientos, y guarda tu respuesta a un movimiento dudoso (`It's mine` o `Not mine`) |
 | `My accounts` | La tabla de tus cuentas y productos, de cualquier banco, con los textos con los que aparece cada una en los conceptos, y las formas de tu nombre. Desde la feature 36 | **Escribe**: da de alta y cambia filas de la tabla de tus cuentas y las formas de tu nombre; no borra |
-| `Needs attention` | Todo lo pendiente de mirar, en siete tipos, con el total. Desde la feature 43 | **Escribe**: marca como revisado un descuadre de saldo o una línea que no se pudo leer. Nada más |
+| `Needs attention` | Todo lo pendiente de mirar, en siete tipos, con el total, y debajo lo que ya diste por mirado. Desde la feature 43 (lo dado por mirado, desde la 44) | **Escribe**: marca como revisado un descuadre de saldo o una línea que no se pudo leer; da por mirada (con nota o sin ella) una compra de MyInvestor sin certeza, un movimiento de depósito dudoso o un tramo sin datos, y quita esa marca. Nada más |
 | Botón `Import` (barra superior) | Trae los archivos nuevos de Google Drive. Desde la feature 43, el informe dice además qué cosas nuevas hay que mirar y cuántas quedan pendientes en total (sustituye a la línea de movimientos dudosos de dinero propio de la feature 35) | **Escribe**: crea movimientos, y puede crear cuentas y productos. No se deshace desde la aplicación |
 | Botón pequeño del calendario, junto a `Import` (barra superior) | Abre la ventana `Last imports`: por cada cuenta y cada producto vivo, hasta qué fecha hay datos, qué día se importó por última vez y qué tramos le faltan. Desde la feature 42 | Solo mira |
 
@@ -879,7 +879,7 @@ veces, una por mes.
 
 ---
 
-## 4b. `Needs attention` — mira, y escribe solo al marcar como revisado
+## 4b. `Needs attention` — mira, y escribe solo al marcar como revisado o dar por mirado
 
 > **Sección nueva desde la feature 43, sin probar en tu primera revisión.** El
 > 2026-12-04 se abrió con tus datos reales y solo leyendo: salieron
@@ -916,8 +916,9 @@ vez al terminar una importación si ya la habías abierto.
    mes de ese movimiento.
 
 5. En las compras de MyInvestor sin certeza, los depósitos dudosos y los tramos
-   sin datos, **debes ver** `Can't be resolved from the app yet.` y ningún
-   botón: hoy no hay forma de resolverlos desde la aplicación.
+   sin datos, **debes ver** `Can't be resolved from the app yet.` y, desde la
+   feature 44, el botón `Mark as looked at` (ver los pasos 9 a 12). En los otros
+   cuatro tipos ese botón no sale.
 
 6. Si no hay nada pendiente, **debes ver** `Nothing needs your attention.` Si no
    se puede leer (por ejemplo, con el backend parado),
@@ -932,21 +933,58 @@ vez al terminar una importación si ya la habías abierto.
 8. Si marcar falla, el elemento se queda donde estaba, con el botón otra vez
    pulsable, y debajo `Couldn't mark it as reviewed.`
 
+### Qué probar — dar por mirado y quitar la marca (escribe; desde la feature 44)
+
+> **Sin probar con tus datos.** Ninguna prueba ha escrito todavía una marca en tu
+> base real; los depósitos dudosos solo se han probado con datos inventados.
+
+9. En una compra de MyInvestor sin certeza, un depósito dudoso o un tramo sin
+   datos, pulsa `Mark as looked at`. **Debes ver**, dentro de ese elemento, un
+   campo `Note (optional)` (500 caracteres como mucho) con `Save` y `Cancel`.
+   Todavía no se ha guardado nada. `Cancel` lo cierra sin guardar.
+
+10. Escribe una nota, o nada, y pulsa `Save`. **Debes ver** que el elemento sale
+    de su grupo, que el total baja uno y que, al final de la pantalla, aparece el
+    apartado `Already looked at` con su número y el elemento en su grupo, con tu
+    nota (si la pusiste) y `Looked at on …` con el día de hoy. Si no queda nada
+    pendiente, el apartado sale debajo de `Nothing needs your attention.`
+
+11. En `Already looked at`, pulsa `Remove mark`. No pregunta antes. **Debes ver**
+    que el elemento vuelve a su grupo de pendientes y al total, y que, si era el
+    único, el apartado `Already looked at` desaparece. La nota se pierde: para
+    recuperarla hay que volver a escribirla.
+
+12. Si no se puede guardar o quitar la marca, el elemento se queda donde estaba
+    y debajo dice `Couldn't save it as looked at.` o `Couldn't remove the mark.`
+    Si la lista había cambiado mientras tanto (ya estaba marcado, o ya no existe),
+    **debes ver** arriba `The list had changed, so it has been read again.` y la
+    lista nueva.
+
 ### Qué escribe y cómo se deshace
 
 Marcar como revisado guarda en el backend que ese descuadre o esa línea ya los
 miraste; nada más. No cambia ningún movimiento ni ninguna suma. **No hay `Undo`
 en la aplicación.** Abrir la pantalla no marca nada: solo se marca al pulsar.
 
+Dar por mirado guarda una marca con tu nota; tampoco cambia ningún movimiento ni
+ninguna suma. Se deshace con `Remove mark`, en el apartado `Already looked at`.
+Abrir la pantalla, `Try again` o importar no ponen ni quitan ninguna marca.
+
 ### Lo que no hace o hace a medias
 
-- **No baja de lo que hoy no se puede resolver.** Las compras de MyInvestor sin
-  certeza y los tramos sin datos seguirán saliendo mientras existan.
+- **No baja sola de lo que hoy no se puede resolver.** Las compras de MyInvestor
+  sin certeza y los tramos sin datos seguirán saliendo como pendientes mientras
+  existan y no los des por mirados.
+- **La nota no se edita.** Para cambiarla, quita la marca y vuelve a ponerla.
+- **Un tramo dado por mirado que cambia de fechas** (llega el archivo de un mes de
+  en medio) vuelve a salir como pendiente; lo que se resuelve solo deja de salir
+  también en `Already looked at`. Lo decide el backend; la pantalla lo enseña.
 - **`Open Transfers` no lleva al movimiento concreto**, solo a la pantalla: los
   dudosos de dinero propio están arriba del todo y los traspasos por enlazar,
   justo debajo.
-- **Lo marcado se quita sin volver a pedir la lista.** La próxima vez que entres
-  verás lo que diga el backend.
+- **Lo marcado como revisado se quita sin volver a pedir la lista.** La próxima
+  vez que entres verás lo que diga el backend. Al dar por mirado o quitar esa
+  marca, en cambio, la lista se vuelve a pedir en el momento.
 
 > **Mis notas de esta prueba**
 > - Falla:

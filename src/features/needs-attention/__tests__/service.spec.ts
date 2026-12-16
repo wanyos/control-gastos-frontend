@@ -3,24 +3,38 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { ValidationError } from '@/shared/errors'
 
 import {
+  LOOKED_AT_PATH,
   NEEDS_ATTENTION_PATH,
   getNeedsAttention,
+  lookedAtBody,
+  markLookedAt,
   markMismatchReviewed,
   markUnreadLineReviewed,
   parseNeedsAttention,
+  removeLookedAt,
 } from '../service'
+import type { PendingLookable } from '../types'
 import {
   CONTRACT_EXAMPLE,
+  DEPOSIT_LOOKED_AT,
+  DOUBTFUL_DEPOSIT,
   GAP,
+  GAP_LOOKED_AT,
+  MARK_ROUTE,
   MISMATCH_ROUTE,
+  PURCHASE_LOOKED_AT,
   READ_ROUTE,
+  REMOVE_MARK_ROUTE,
+  UNCERTAIN_PURCHASE,
   UNREAD_LINE_ROUTE,
   json,
   mockNeedsAttention,
   needsAttention,
+  noContent,
   rawNeedsAttention,
   reviewedMismatch,
   reviewedUnreadLine,
+  savedMark,
 } from './fixtures'
 
 // The HTTP boundary is simulated: anything not routed is rejected, so nothing leaves.
@@ -113,6 +127,7 @@ describe('needs attention service', () => {
         gaps: [],
       },
       total: 0,
+      lookedAt: { lists: { uncertainPurchases: [], doubtfulDeposits: [], gaps: [] }, total: 0 },
     })
   })
 
@@ -181,5 +196,179 @@ describe('needs attention service', () => {
 
     await expect(markMismatchReviewed(7)).rejects.toThrow(ValidationError)
     await expect(markUnreadLineReviewed(3)).rejects.toThrow(/id is not an integer/)
+  })
+  // ─── Feature 44: what was looked at ───────────────────────────────────────
+
+  it('reads the looked at block of the contract example', () => {
+    const { lists, total, lookedAt } = parseNeedsAttention(CONTRACT_EXAMPLE)
+
+    // What is looked at is apart: not in the pending lists, not in `total`.
+    expect(total).toBe(4)
+    expect(lists.gaps.map((gap) => gap.from)).toEqual(['2026-09-01'])
+    expect(lookedAt).toEqual({
+      lists: {
+        uncertainPurchases: [],
+        doubtfulDeposits: [],
+        gaps: [
+          {
+            item: {
+              accountId: null,
+              productId: 7,
+              bank: 'myinvestor',
+              name: 'Fondo X',
+              from: '2026-06-01',
+              to: '2026-07-31',
+            },
+            mark: {
+              id: 3,
+              note: 'ese verano no descargué la foto, inventado',
+              at: '2026-11-21T19:04:12.000Z',
+            },
+          },
+        ],
+      },
+      total: 1,
+    })
+
+    // Movements are read whole, as in the pending lists, and a mark may have no note.
+    const read = parseNeedsAttention(
+      rawNeedsAttention(
+        {},
+        { uncertainPurchases: [PURCHASE_LOOKED_AT], doubtfulDeposits: [DEPOSIT_LOOKED_AT] },
+      ),
+    ).lookedAt
+    expect(read.total).toBe(2)
+    expect(read.lists.uncertainPurchases[0]?.item).toMatchObject({
+      id: 5168,
+      description: 'FONDO INVENTADO EMERGENTES',
+      ownership: null,
+      deposit: null,
+    })
+    expect(read.lists.uncertainPurchases[0]?.item).not.toHaveProperty('check')
+    expect(read.lists.uncertainPurchases[0]?.mark).toEqual({
+      id: 11,
+      note: 'aportación de cada mes, inventado',
+      at: '2026-11-21T19:06:40.000Z',
+    })
+    expect(read.lists.doubtfulDeposits[0]?.item.deposit).toMatchObject({ kind: 'opening' })
+    expect(read.lists.doubtfulDeposits[0]?.mark).toEqual({
+      id: 12,
+      note: null,
+      at: '2026-11-24T07:41:09.000Z',
+    })
+  })
+
+  it('rejects a needs attention response without a well formed looked at block', () => {
+    const base = rawNeedsAttention({}, { gaps: [GAP_LOOKED_AT] })
+
+    // Without `checked`.
+    const without: Record<string, unknown> = { ...base }
+    delete without.checked
+    expect(() => parseNeedsAttention(without)).toThrow(ValidationError)
+    expect(() => parseNeedsAttention(without)).toThrow(/checked is not an object/)
+
+    // Without one of its three lists.
+    for (const key of ['uncertainPurchases', 'doubtfulDeposits', 'gaps']) {
+      const checked: Record<string, unknown> = { ...(base.checked as Record<string, unknown>) }
+      delete checked[key]
+      expect(() => parseNeedsAttention({ ...base, checked })).toThrow(
+        new RegExp(`checked\\.${key} is not an array`),
+      )
+    }
+
+    // An element without its `check`, or with a broken one.
+    const { check: _dropped, ...bare } = GAP_LOOKED_AT
+    expect(() => parseNeedsAttention(rawNeedsAttention({}, { gaps: [bare] }))).toThrow(
+      /checked\.gaps\[0\]\.check is not an object/,
+    )
+    for (const [check, field] of [
+      [{ id: '13', note: null, checkedAt: '2026-12-01T16:22:51.000Z' }, 'id'],
+      [{ id: 13, note: 7, checkedAt: '2026-12-01T16:22:51.000Z' }, 'note'],
+      [{ id: 13, note: null }, 'checkedAt'],
+    ] as const) {
+      const broken = rawNeedsAttention({}, { gaps: [{ ...GAP_LOOKED_AT, check }] })
+      expect(() => parseNeedsAttention(broken)).toThrow(
+        new RegExp(`checked\\.gaps\\[0\\]\\.check\\.${field}`),
+      )
+    }
+
+    // A movement looked at without the `ownership` every movement of these lists carries.
+    const { ownership: _gone, ...partial } = PURCHASE_LOOKED_AT
+    expect(() =>
+      parseNeedsAttention(rawNeedsAttention({}, { uncertainPurchases: [partial] })),
+    ).toThrow(/checked\.uncertainPurchases\[0\]\.ownership/)
+
+    // A `checked.total` that is not the sum of its three lists.
+    const wrongTotal = {
+      ...base,
+      checked: { ...(base.checked as Record<string, unknown>), total: 0 },
+    }
+    expect(() => parseNeedsAttention(wrongTotal)).toThrow(
+      /checked\.total is not the sum of the three lists \(1\)/,
+    )
+  })
+
+  it('sends the list, what identifies the item and the note, and nothing else', async () => {
+    const pending = parseNeedsAttention(
+      rawNeedsAttention({
+        uncertainPurchases: [UNCERTAIN_PURCHASE],
+        doubtfulDeposits: [DOUBTFUL_DEPOSIT],
+        gaps: [GAP],
+      }),
+    ).lists
+    const purchase = pending.uncertainPurchases[0]!
+    const deposit = pending.doubtfulDeposits[0]!
+    const productGap = pending.gaps[0]!
+    const accountGap = { ...productGap, accountId: 3, productId: null }
+
+    const entries: [PendingLookable, string][] = [
+      [{ kind: 'uncertainPurchases', item: purchase }, '  aportación de cada mes, inventado  '],
+      [{ kind: 'gaps', item: productGap }, ''],
+      [{ kind: 'gaps', item: accountGap }, ''],
+      [{ kind: 'doubtfulDeposits', item: deposit }, '   '],
+    ]
+    const bodies = [
+      { list: 'uncertainPurchases', movementId: 5207, note: 'aportación de cada mes, inventado' },
+      { list: 'gaps', productId: 7, from: '2026-02-01', to: '2026-03-31' },
+      { list: 'gaps', accountId: 3, from: '2026-02-01', to: '2026-03-31' },
+      { list: 'doubtfulDeposits', movementId: 5093 },
+    ]
+    expect(entries.map(([entry, note]) => lookedAtBody(entry, note))).toEqual(bodies)
+
+    const api = mockNeedsAttention({
+      [MARK_ROUTE]: bodies.map((body, i) => json(savedMark(20 + i, body), 201)),
+    })
+    for (const [entry, note] of entries) {
+      await markLookedAt(entry, note)
+    }
+    expect(api.calls).toEqual(
+      bodies.map((body) => ({
+        method: 'POST',
+        path: LOOKED_AT_PATH,
+        body,
+        contentType: 'application/json',
+      })),
+    )
+
+    // An answer that is not a mark of that list is a drift.
+    mockNeedsAttention({ [MARK_ROUTE]: [json(savedMark(24, { list: 'gaps' }), 201)] })
+    await expect(markLookedAt(entries[0]![0], '')).rejects.toThrow(
+      /POST \/api\/needs-attention\/checks: list is not uncertainPurchases/,
+    )
+  })
+
+  it('removes a mark with a DELETE on its id', async () => {
+    const api = mockNeedsAttention({ [REMOVE_MARK_ROUTE]: [noContent] })
+
+    await expect(removeLookedAt(13)).resolves.toBeUndefined()
+
+    expect(api.calls).toEqual([
+      {
+        method: 'DELETE',
+        path: '/api/needs-attention/checks/13',
+        body: undefined,
+        contentType: undefined,
+      },
+    ])
   })
 })

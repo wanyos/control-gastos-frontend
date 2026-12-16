@@ -295,24 +295,40 @@ src/
                           # GainsTotal, InvestmentGains
     needs-attention/      # feature #43: la pantalla Needs attention (ruta /needs-attention, la
                           # primera del grupo `Manage`, sin número en el menú): todo lo
-                          # pendiente de mirar en los siete tipos de GET /api/needs-attention
+                          # pendiente de mirar en los siete tipos de GET /api/needs-attention;
+                          # desde la #44, también lo dado por mirado (bloque `checked`)
       components/         # NeedsAttentionGroups (los grupos de un tipo con algo, en orden fijo,
                           # con su número; props `readOnly` y `limit` para el informe de la
                           # importación) y NeedsAttentionItem (un elemento según su tipo, con
-                          # su acción si no es `readOnly`)
+                          # su acción si no es `readOnly`; con `mark`, pintado como ya mirado
+                          # con su nota, su día y `Remove mark`, #44); LookedAtNoteForm (el
+                          # campo `Note (optional)` con `Save` y `Cancel`, #44) y
+                          # LookedAtSection (el apartado `Already looked at`, #44)
       views/              # NeedsAttentionView (pide al montarse; cargando, fallo con
-                          # `Try again`, vacío, total y grupos)
+                          # `Try again`, vacío, total y grupos; el aviso de lista cambiada y,
+                          # debajo, el apartado de lo ya mirado si hay algo, #44)
       store.ts            # useNeedsAttentionStore: `data`, `isLoading`, `error`, `marking`,
                           # `markErrors`; `load`, `refreshIfLoaded` (la usa `import`) y
-                          # `markReviewed`
+                          # `markReviewed`; desde la #44, `looking`, `lookErrors`,
+                          # `removing`, `removeErrors`, `listChanged`, `markLookedAt` y
+                          # `removeMark`, que tras escribir vuelven a pedir la lista sin
+                          # pasar por `Loading…`
       service.ts          # GET /api/needs-attention y su comprobación (`total` tiene que ser
-                          # la suma de las siete listas); `parseNeedsAttentionLists` (la usa
-                          # también `import`); los dos PATCH de
+                          # la suma de las siete listas; desde la #44, `checked` obligatorio
+                          # y su `total` la suma de sus tres listas); `parseNeedsAttentionLists`
+                          # (la usa también `import`); los dos PATCH de
                           # /api/import/warnings/{balance-mismatches,unparsed-rows}/:id con
-                          # solo `{ status: 'reviewed' }`
+                          # solo `{ status: 'reviewed' }`; el POST y el DELETE de
+                          # /api/needs-attention/checks que ponen y quitan la marca de dado
+                          # por mirado (`markLookedAt`, `removeLookedAt`, cuerpo exacto en
+                          # `lookedAtBody`, #44)
       texts.ts            # todo lo puro: frases de recuento (también las del informe), orden
-                          # y título de los grupos, contenido de cada elemento
-      types.ts            # NeedsAttentionLists, NeedsAttention y un tipo por lista
+                          # y título de los grupos, contenido de cada elemento; los textos de
+                          # dar por mirado, `lookedAtDay` (el día de la marca en el calendario
+                          # del navegador) y `lookedAtGroupsOf` (#44)
+      types.ts            # NeedsAttentionLists, NeedsAttention y un tipo por lista;
+                          # LookedAtKind, LookedAtMark, LookedAtLists, LookedAtEntry y
+                          # PendingLookable (#44)
   shared/                 # componentes/composables/utils reutilizables entre features
     components/           # AppShell, AppSidebar, AppTopBar (feature #8; PlaceholderView, también
                           # de la #8, se quitó en la #39 al no quedar ninguna ruta que la usara);
@@ -679,6 +695,16 @@ src/
 > de `GET /api/movements?ownership=doubtful` de antes y después de importar
 > (`readDoubtfulIds`), `newDoubtfulCount` y la línea `newDoubtfulLine`. El número junto a
 > `Transfers` en el menú no cambia: el store de `import` lo sigue pidiendo tras importar.
+>
+> **Desde la feature #44 la pantalla escribe además las marcas de dado por mirado**, con
+> `POST` y `DELETE` de `/api/needs-attention/checks`, en las compras de MyInvestor sin
+> certeza, los movimientos de depósito dudosos y los tramos sin datos. A diferencia de
+> `Mark as reviewed`, tras cada marca o cada desmarca vuelve a pedir
+> `GET /api/needs-attention` (sin pasar por `Loading…`) y pinta lo que diga: el store no
+> guarda nada propio sobre qué está marcado. El bloque `checked` es obligatorio en la
+> respuesta; sin él, la pantalla da fallo de carga. El informe de la importación no cambia:
+> su bloque `needsAttention` no trae `checked` y se sigue leyendo con
+> `parseNeedsAttentionLists`.
 
 ## Flujo de datos
 
