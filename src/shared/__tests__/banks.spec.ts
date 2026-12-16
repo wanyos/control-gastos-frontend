@@ -10,6 +10,7 @@ describe('bankLabel', () => {
     ['myinvestor', 'MyInvestor'],
     ['trade-republic', 'Trade Republic'],
     ['revolut', 'Revolut'],
+    ['bbva', 'BBVA'],
   ])('shows %s as %s', (slug, label) => {
     expect(bankLabel(slug)).toBe(label)
   })

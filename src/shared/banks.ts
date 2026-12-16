@@ -9,6 +9,7 @@ const BANK_LABELS: Record<string, string> = {
   myinvestor: 'MyInvestor',
   'trade-republic': 'Trade Republic',
   revolut: 'Revolut',
+  bbva: 'BBVA',
 }
 
 /** Readable bank name; an unknown slug is shown as it comes (banks are discovered). */
