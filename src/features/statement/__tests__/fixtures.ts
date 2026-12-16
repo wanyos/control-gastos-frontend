@@ -304,10 +304,10 @@ export function mockApi(answers: {
   /** Feature 21: `POST /api/category-rules`, the rule born from a line (R16). */
   createRule?: Answer
   /**
-   * Feature 34: `GET /api/category-rules/preview`, asked after a change by hand. Without
-   * it the request is rejected like any other unexpected one, and no question opens.
+   * Feature 45: `GET /api/movements/:id/similar`, asked after a change of one line. By
+   * default it answers that nothing else contains its text, and no question opens.
    */
-  preview?: Answer | ((query: URLSearchParams) => Promise<Response>)
+  similar?: Answer | ((id: number) => Promise<Response>)
   /**
    * Feature 23: `GET /api/transfers/ambiguous`, the only live figure of the note. It
    * defaults to «none», so a test that does not care about it neither sees the sentence
@@ -338,8 +338,10 @@ export function mockApi(answers: {
     if (url.pathname === '/api/category-rules' && method === 'POST' && answers.createRule) {
       return answers.createRule()
     }
-    if (url.pathname === '/api/category-rules/preview' && method === 'GET' && answers.preview) {
-      return answers.preview(url.searchParams)
+    const similarOf = SIMILAR_PATH.exec(url.pathname)
+    if (similarOf && method === 'GET') {
+      const id = Number(similarOf[1])
+      return answers.similar ? answers.similar(id) : json(noneLike(id))()
     }
     if (url.pathname === '/api/movements' && method === 'GET' && answers.movements) {
       return answers.movements(url.searchParams)
@@ -709,7 +711,7 @@ export const OWN_MONTH_PAGE = {
   totals: { income: '0.00', expense: '430.00', net: '-430.00' },
 }
 
-// ─── Feature 34: where the category came from, and the preview of a rule ─────
+// ─── Feature 34: where the category came from ─────────────────────────────────
 
 /** The root category the closing of an import puts the expenses in. Not in the tree. */
 export const OTHER_EXPENSES = { id: 5, name: 'Otros gastos', kind: 'expense', parentId: null }
@@ -727,47 +729,53 @@ export const CLOSING_EXPENSE = movement({
   categorySource: 'closing',
 })
 
-/** One movement of `categorizedMovements` the rule not created yet would move. */
-const previewMovement = (
-  movementId: number,
-  description: string,
-  bookingDate: string,
-  amount: string,
-): Record<string, unknown> => ({
+// ─── Feature 45: the other movements that contain the same text ──────────────
+// `GET /api/movements/:id/similar`, shaped like the contract. Invented values.
+
+/** `GET /api/movements/<id>/similar`. */
+export const SIMILAR_PATH = /^\/api\/movements\/(\d+)\/similar$/
+
+/** The answer when nothing else contains its text (the contract's `matchText: null`). */
+export const noneLike = (movementId: number): Record<string, unknown> => ({
   movementId,
-  description,
-  bookingDate,
-  amount,
-  type: 'expense',
-  categoryId: 2,
-  categoryName: 'Groceries',
-  rules: [{ ruleId: null, matchText: 'cafeteria central' }],
+  matchText: null,
+  movements: [],
 })
 
-/** `GET /api/category-rules/preview` 200: two other movements would move to Groceries. */
-export const PREVIEW_CAFETERIA = {
-  matchText: 'cafeteria central',
-  categoryId: 2,
-  categorization: {
-    categorized: 2,
-    categorizedMovements: [
-      previewMovement(31, 'CAFETERIA CENTRAL 0412', '2026-08-18', '3.85'),
-      previewMovement(37, 'CAFETERIA CENTRAL 0419', '2026-08-25', '4.10'),
-    ],
-    conflictCount: 0,
-    conflicts: [],
-    unmatched: 140,
-  },
-}
+/** One of the other movements that contain the same text, as the contract sends it. */
+export const similarMovement = (
+  movementId: number,
+  description: string,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> => ({
+  movementId,
+  accountId: 1,
+  description,
+  bookingDate: '2026-08-18',
+  amount: '3.85',
+  categoryId: 1,
+  categoryName: 'Food',
+  categorySource: 'rule',
+  ...overrides,
+})
 
-/** The 201 of creating that rule from the question: it moved the same two. */
-export const CAFETERIA_CREATED = {
-  ...CREATED_RULE,
-  categorization: {
-    ...PREVIEW_CAFETERIA.categorization,
-    categorizedMovements: PREVIEW_CAFETERIA.categorization.categorizedMovements.map((one) => ({
-      ...one,
-      rules: [{ ruleId: 71, matchText: 'cafeteria central' }],
-    })),
-  },
+/** Three others of `cafeteria central` for the touched EXPENSE: one set by hand. */
+export const SIMILAR_CAFETERIA = {
+  movementId: 10,
+  matchText: 'cafeteria central',
+  movements: [
+    similarMovement(31, 'CAFETERÍA CENTRAL 0412'),
+    similarMovement(37, 'CAFETERIA CENTRAL PLZ 0419', {
+      bookingDate: '2026-08-25',
+      amount: '4.10',
+      categorySource: 'manual',
+    }),
+    similarMovement(43, 'CAFETERIA CENTRAL TPV 0502', {
+      bookingDate: '2026-07-02',
+      amount: '2.95',
+      categoryId: null,
+      categoryName: null,
+      categorySource: null,
+    }),
+  ],
 }

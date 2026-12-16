@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 
+import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import { useCategoryRulesStore } from '@/features/category-rules/store'
 import type { HttpClient } from '@/services/http'
 import { getAccounts } from '@/shared/accounts'
@@ -489,7 +490,7 @@ export const useStatementStore = defineStore('statement', () => {
   /**
    * The category of one line. Gives back the movement the PATCH answered with, or null
    * when nothing was written (a failure, or another write in flight): the screen asks
-   * about the other movements with it (feature 34).
+   * about the movements with the same text with it (feature 45).
    */
   function categorize(
     id: number,
@@ -700,6 +701,16 @@ export const useStatementStore = defineStore('statement', () => {
   const rulesStore = useCategoryRulesStore()
   watch(
     () => rulesStore.applyRun,
+    () => {
+      if (result.value) void refreshQuietly()
+    },
+  )
+
+  // ─── After the other movements with the same text were changed (feature 45, R8) ──
+  // The month is asked for again, quietly; the line of the change and its Undo stay.
+  const similarStore = useCategorizeSimilarStore()
+  watch(
+    () => similarStore.changedRun,
     () => {
       if (result.value) void refreshQuietly()
     },

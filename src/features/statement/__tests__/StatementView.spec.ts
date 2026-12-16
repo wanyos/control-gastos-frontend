@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { useCategoryRulesStore } from '@/features/category-rules/store'
+import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import StickyBelowTopBar from '@/shared/components/StickyBelowTopBar.vue'
 import { formatMoney } from '@/shared/money'
 
@@ -12,7 +12,6 @@ import { currentMonth, formatMonthLabel, monthRange, shiftMonth } from '../month
 import {
   BIG_MONTH_PAGE_ONE,
   BIG_MONTH_PAGE_TWO,
-  CAFETERIA_CREATED,
   COUNT_PAGE,
   CREATED_RULE,
   DEPOSIT_MONTH_PAGE,
@@ -22,12 +21,14 @@ import {
   HIDDEN_MONTH_PAGE,
   ambiguousGroups,
   EXPENSE,
+  FOOD,
   GROCERIES,
   MONTH_PAGE,
   NEUTRAL,
   OWN_MONTH_PAGE,
   OTHER_MONTH_PAGE,
-  PREVIEW_CAFETERIA,
+  SIMILAR_CAFETERIA,
+  SIMILAR_PATH,
   TOTALS,
   VALIDATION_ERROR_BODY,
   changed,
@@ -1477,9 +1478,43 @@ describe('StatementView', () => {
     })
   })
 
-  describe('the question about the other movements (feature 34)', () => {
+  // Since feature 34 the line of a created rule sits in the block under the top bar; it
+  // was proved through the question of the F34, which feature 45 took away.
+  it('Movements shows the line of a rule created from a line and the next write takes it away', async () => {
+    const { wrapper } = await mountView('/movements?month=2026-09', {
+      movements: json(MONTH_PAGE),
+      patch: json(changed(EXPENSE, { categoryId: 1, category: FOOD })),
+      createRule: json(CREATED_RULE, 201),
+    })
     const BLOCK = '[data-test="sticky-below-top-bar"]'
-    const QUESTION = '[data-test="other-movements-question"]'
+
+    await wrapper.findAll('[data-test="statement-row-category-button"]')[0]?.trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="row-create-rule"]').trigger('click')
+    await flushPromises()
+    const select = at('[data-test="rule-category"] select') as HTMLSelectElement
+    select.value = '2'
+    select.dispatchEvent(new Event('change'))
+    await flushPromises()
+    at('[data-test="rule-save"]')?.click()
+    await flushPromises()
+
+    expect(wrapper.get(BLOCK).get('[data-test="rule-created-line"]').text()).toBe(
+      'Rule “cafeteria central” → Groceries created: no movements were categorized.',
+    )
+
+    // The next write of the screen takes it away.
+    await wrapper.findAll('[data-test="statement-row-category-button"]')[0]?.trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="row-category-editor"] select').setValue('1')
+    await flushPromises()
+    expect(wrapper.find('[data-test="rule-created-notice"]').exists()).toBe(false)
+    expect(wrapper.get(BLOCK).find('[data-test="statement-action-summary"]').exists()).toBe(true)
+  })
+
+  describe('the question about the movements with the same text (feature 45)', () => {
+    const BLOCK = '[data-test="sticky-below-top-bar"]'
+    const QUESTION = '[data-test="similar-question"]'
     const GROCERIES_EXPENSE = changed(EXPENSE, { categoryId: 2, category: GROCERIES })
 
     type View = Awaited<ReturnType<typeof mountView>>['wrapper']
@@ -1491,24 +1526,23 @@ describe('StatementView', () => {
       await flushPromises()
     }
 
-    const previews = <T extends { path: string }>(calls: T[]): T[] =>
-      calls.filter((call) => call.path === '/api/category-rules/preview')
+    const similarCalls = <T extends { path: string }>(calls: T[]): T[] =>
+      calls.filter((call) => SIMILAR_PATH.test(call.path))
     const writes = (calls: { method: string; path: string }[]): string[] =>
       calls.filter((call) => call.method !== 'GET').map((call) => `${call.method} ${call.path}`)
 
-    it('changing the category of one line in Movements opens the question under the notice', async () => {
+    it('changing the category of one line in Movements asks about the movements with the same text', async () => {
       const { api, wrapper } = await mountView('/movements?month=2026-09', {
         movements: json(MONTH_PAGE),
         patch: json(GROCERIES_EXPENSE),
-        preview: json(PREVIEW_CAFETERIA),
+        similar: json(SIMILAR_CAFETERIA),
       })
 
       await categorizeFirst(wrapper)
 
-      expect(previews(api.calls)).toHaveLength(1)
-      const query = previews(api.calls)[0]?.query
-      expect(query?.get('matchText')).toBe('cafeteria central')
-      expect(query?.get('categoryId')).toBe('2')
+      expect(similarCalls(api.calls).map((call) => `${call.method} ${call.path}`)).toEqual([
+        'GET /api/movements/10/similar',
+      ])
       expect(writes(api.calls)).toEqual(['PATCH /api/movements/10'])
 
       const block = wrapper.get(BLOCK)
@@ -1520,63 +1554,64 @@ describe('StatementView', () => {
         Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
       expect(follows(summary.element, question.element)).toBe(true)
       expect(follows(undo.element, question.element)).toBe(true)
-      expect(question.text()).toContain('2 other movements would move to Groceries.')
+      expect(question.get('[data-test="similar-headline"]').text()).toBe(
+        '3 other movements contain "cafeteria central". Change them to Groceries too?',
+      )
+      expect(question.findAll('[data-test="similar-item"]')).toHaveLength(3)
+      expect(question.get('[data-test="similar-accept"]').text()).toBe('Change 2 movements')
 
       // Without a category nothing is asked.
       await categorizeFirst(wrapper, '')
       expect(writes(api.calls)).toHaveLength(2)
-      expect(previews(api.calls)).toHaveLength(1)
+      expect(similarCalls(api.calls)).toHaveLength(1)
       expect(wrapper.find(QUESTION).exists()).toBe(false)
     })
 
-    it('Movements shows the line of a created rule and the next write takes it away', async () => {
+    it('after a change of category by hand Movements offers no rule and sends no rule request', async () => {
       const { api, wrapper } = await mountView('/movements?month=2026-09', {
         movements: json(MONTH_PAGE),
         patch: json(GROCERIES_EXPENSE),
-        preview: json(PREVIEW_CAFETERIA),
-        createRule: json(CAFETERIA_CREATED, 201),
+        bulkPatch: json({ updated: 2, movements: [] }),
+        similar: json(SIMILAR_CAFETERIA),
       })
 
-      // Saying yes to the question: the line says how many it moved, in the block.
+      // Saying no.
       await categorizeFirst(wrapper)
-      await wrapper.get('[data-test="other-movements-create"]').trigger('click')
+      await wrapper.get('[data-test="similar-dismiss"]').trigger('click')
       await flushPromises()
-
-      expect(writes(api.calls)).toEqual(['PATCH /api/movements/10', 'POST /api/category-rules'])
-      const posted = api.calls.find((call) => call.method === 'POST') as { rawBody?: string }
-      expect(posted.rawBody).toBe('{"matchText":"cafeteria central","categoryId":2}')
       expect(wrapper.find(QUESTION).exists()).toBe(false)
-      expect(wrapper.get(BLOCK).get('[data-test="rule-created-line"]').text()).toBe(
-        'Rule “cafeteria central” → Groceries created: 2 movements categorized.',
+
+      // Saying yes: only the ticked ones and the category, in one request.
+      await categorizeFirst(wrapper)
+      const reads = api.queries().length
+      await wrapper.get('[data-test="similar-accept"]').trigger('click')
+      await flushPromises()
+
+      expect(writes(api.calls)).toEqual([
+        'PATCH /api/movements/10',
+        'PATCH /api/movements/10',
+        'PATCH /api/movements',
+      ])
+      expect(api.patches()[2]?.rawBody).toBe('{"ids":[31,43],"categoryId":2}')
+      expect(wrapper.get('[data-test="similar-changed"]').text()).toBe(
+        'Changed 2 other movements to Groceries.',
       )
-      expect(wrapper.find('[data-test="statement-action-summary"]').exists()).toBe(false)
+      // The month is asked for again (R8), and the line of the change stays.
+      expect(api.queries().length).toBeGreaterThan(reads)
+      expect(wrapper.find('[data-test="statement-action-summary"]').exists()).toBe(true)
 
-      // The next write of the screen takes it away.
-      await categorizeFirst(wrapper, '1')
+      expect(api.calls.some((call) => call.path.startsWith('/api/category-rules'))).toBe(false)
+      expect(wrapper.find('[data-test="other-movements-question"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="rule-created-notice"]').exists()).toBe(false)
-      expect(wrapper.get(BLOCK).find('[data-test="statement-action-summary"]').exists()).toBe(true)
-
-      // The rule dialog of a line shows the line too.
-      await wrapper.findAll('[data-test="statement-row-category-button"]')[0]?.trigger('click')
-      await flushPromises()
-      await wrapper.get('[data-test="row-create-rule"]').trigger('click')
-      await flushPromises()
-      const select = at('[data-test="rule-category"] select') as HTMLSelectElement
-      select.value = '2'
-      select.dispatchEvent(new Event('change'))
-      await flushPromises()
-      at('[data-test="rule-save"]')?.click()
-      await flushPromises()
-      expect(wrapper.get(BLOCK).find('[data-test="rule-created-notice"]').exists()).toBe(true)
     })
 
-    it('Undo or another write in Movements closes the question', async () => {
+    it('Undo or another write in Movements closes the question about the same text', async () => {
       const month = fakeMonth()
       const { api, wrapper } = await mountView('/movements?month=2026-09', {
         movements: month.movements,
         patch: json(GROCERIES_EXPENSE),
         bulkPatch: month.bulkPatch,
-        preview: json(PREVIEW_CAFETERIA),
+        similar: json(SIMILAR_CAFETERIA),
       })
 
       // Undo closes it.
@@ -1596,27 +1631,59 @@ describe('StatementView', () => {
       expect(wrapper.find(QUESTION).exists()).toBe(false)
       await wrapper.get('[data-test="statement-selection-done"]').trigger('click')
 
-      // No, only this one closes it and sends nothing.
+      // Opening Create rule closes it.
       await categorizeFirst(wrapper)
       expect(wrapper.find(QUESTION).exists()).toBe(true)
-      const before = api.calls.length
-      await wrapper.get('[data-test="other-movements-dismiss"]').trigger('click')
+      await wrapper.findAll('[data-test="statement-row-category-button"]')[0]?.trigger('click')
+      await flushPromises()
+      await wrapper.get('[data-test="row-create-rule"]').trigger('click')
       await flushPromises()
       expect(wrapper.find(QUESTION).exists()).toBe(false)
-      expect(api.calls.length).toBe(before)
+      at('[data-test="rule-cancel"]')?.click()
+      await flushPromises()
 
       // Leaving the screen closes it too.
       await categorizeFirst(wrapper)
       expect(wrapper.find(QUESTION).exists()).toBe(true)
-      const rules = useCategoryRulesStore()
+      const similar = useCategorizeSimilarStore()
       wrapper.unmount()
-      expect(rules.question).toBeNull()
+      expect(similar.question).toBeNull()
+
+      // None of it sent the change of the others.
+      const others = api.patches().filter((call) => call.rawBody?.includes('"ids":[31') === true)
+      expect(others).toEqual([])
+    })
+
+    it('the list of Movements is off while the other movements are being changed', async () => {
+      const sending = deferred()
+      const { api, wrapper } = await mountView('/movements?month=2026-09', {
+        movements: json(MONTH_PAGE),
+        patch: json(GROCERIES_EXPENSE),
+        bulkPatch: sending.answer,
+        similar: json(SIMILAR_CAFETERIA),
+      })
+      await categorizeFirst(wrapper)
+
+      await wrapper.get('[data-test="similar-accept"]').trigger('click')
+      await flushPromises()
 
       expect(
-        api.calls.some(
-          (call) => call.path.startsWith('/api/category-rules') && call.method !== 'GET',
-        ),
-      ).toBe(false)
+        wrapper.get('[data-test="statement-action-undo"]').attributes('disabled'),
+      ).toBeDefined()
+      expect(wrapper.get('[data-test="similar-dismiss"]').attributes('disabled')).toBeDefined()
+      await wrapper.findAll('[data-test="statement-row-category-button"]')[1]?.trigger('click')
+      await flushPromises()
+      expect(
+        wrapper.get('[data-test="row-category-editor"] select').attributes('disabled'),
+      ).toBeDefined()
+
+      sending.resolve(jsonResponse({ updated: 2, movements: [] }))
+      await flushPromises()
+
+      expect(
+        wrapper.get('[data-test="row-category-editor"] select').attributes('disabled'),
+      ).toBeUndefined()
+      expect(api.patches().filter((call) => call.path === '/api/movements')).toHaveLength(1)
     })
   })
 })

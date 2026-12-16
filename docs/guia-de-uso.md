@@ -698,42 +698,50 @@ enseña así, con la casilla `Hide what does not count` quitada:
     ninguna suma.
    -- cambie la categoria, solo cambia la categoria en este movimiento, cambia el texto nada mas
 
-    **Nuevo desde la feature 34, sin probar en tu primera revisión:** si hay
-    otros movimientos que contienen el texto de ese concepto y se moverían a la
-    categoría que acabas de elegir, **debajo** de la línea verde y de su `Undo`
+    **Nuevo desde la feature 45, sin probar en tu primera revisión** (sustituye
+    a la pregunta de la feature 34, que ofrecía crear una regla y ya no sale):
+    si hay otros movimientos que contienen el mismo texto que el concepto de esa
+    línea y tienen otra categoría, **debajo** de la línea verde y de su `Undo`
     sale una pregunta:
-    `Use <categoría> for the other movements that contain this text too?`, con
-    un campo `Text to look for` que trae el texto que propondría la lista de
-    reglas propuestas de `Rules` para ese concepto, la frase
-    `N other movements would move to <categoría>.`, la frase
-    `Movements you categorized by hand, or that another rule already categorized, do not move.`
-    y tres botones: `Show the N movements`, `Create rule` y
-    `No, only this one`. Hasta que respondes no se ha escrito nada más que el
-    cambio de esa línea.
+    `N other movements contain "<texto>". Change them to <categoría> too?`
+    (con uno solo, `1 other movement contains "<texto>". Change it to <categoría> too?`),
+    y debajo la lista de esos movimientos en un recuadro con su propia barra de
+    desplazamiento (unas 8 filas a la vista). Cada fila lleva una casilla, la
+    fecha, el concepto, el importe (un gasto, con `-` delante), su categoría de
+    ahora (`No category` si no tiene) y de dónde salió: `Set by you`,
+    `Set by a rule` o `Set when the import was closed`. Debajo, dos botones:
+    `Change N movements` y `No, only this one`. Hasta que respondes no se ha
+    escrito nada más que el cambio de esa línea, y **no se crea ninguna regla**,
+    digas que sí o que no.
 
-    - Pulsa `Show the N movements`. **Debes ver** cuáles se moverían, cada uno
-      con fecha, concepto e importe. Desplegarlos no escribe nada.
-    - Cambia el texto del campo. Un momento después de dejar de teclear
-      **debes ver** `Checking which movements would move…` y luego el número
-      nuevo, o `No other movement would move with this text right now.` (con
-      `Create rule` encendido: la regla serviría para lo que importes después).
-      Con menos de 3 letras o cifras dice `Use at least 3 letters or digits.`;
-      con un texto que ya usa otra regla, `Another rule already uses this text.`;
-      si no se pudo comprobar, `Couldn't check which movements would move.` En
-      esos tres casos y mientras comprueba, `Create rule` está apagado.
+    - De entrada **están marcados todos menos los que pusiste tú a mano**
+      (`Set by you`). Desmarca o marca los que quieras: el botón dice cuántos
+      quedan marcados y se apaga con 0. Los que ya tienen la categoría que
+      acabas de elegir no salen en la lista ni cuentan.
     - Pulsa `No, only this one`. **Debes ver** que la pregunta desaparece y
       que solo ha cambiado esa línea; la línea verde y su `Undo` siguen.
-    - Repite el cambio en otra línea y pulsa `Create rule`. **Debes ver** que
-      la pregunta y la línea `Categorized as …` con su `Undo` desaparecen y en
-      su sitio sale, en verde,
-      `Rule “<texto>” → <categoría> created: N movements categorized.`; el mes
-      se vuelve a pedir y esos movimientos salen con la categoría nueva. **Esto
-      escribe en muchos movimientos y no se deshace desde la aplicación.**
-    - **No sale la pregunta** si ningún otro movimiento se movería, si ya hay
-      una regla con ese mismo texto, si el texto que saldría del concepto tiene
-      menos de 5 letras, si la comprobación falla o si eliges `No category`.
-      Cualquier otra escritura de la pantalla, el
-      `Undo` o salir de `Movements` la cierran sin enviar nada.
+    - Repite el cambio en otra línea y pulsa `Change N movements`. Mientras se
+      mandan, la lista del mes, la barra de selección y el `Undo` no responden.
+      **Debes ver** en lugar de la pregunta
+      `Changed N other movements to <categoría>.`; el mes se vuelve a pedir y
+      los marcados salen con la categoría nueva, los desmarcados como estaban.
+      La línea verde y su `Undo` siguen, y **el `Undo` deshace solo la línea que
+      tocaste, no los demás**. Lo cambiado con el sí queda como puesto a mano
+      (`Set by you`), ninguna regla lo vuelve a mover y **no se deshace desde la
+      aplicación**. Con más de 200 marcados se mandan en varias peticiones de
+      200; si una falla, no se mandan las que faltan y sale
+      `Changed 200 of 370 movements to <categoría>. Couldn't change the other 170.`
+      (con tus números): lo que ya cambió se queda cambiado.
+    - **No sale la pregunta** si eliges `No category`, si el movimiento no
+      admite categoría o si ningún otro movimiento con ese texto tiene otra
+      categoría. Si no se puede consultar cuáles son, la categoría de la línea
+      se queda guardada igual y sale `Couldn't check for other movements like this one.`
+    - Cualquier otra escritura de la pantalla, el `Undo`, abrir `Create rule` o
+      salir de `Movements` la cierran sin enviar nada.
+    - Para verla con tus datos, elige para la línea una categoría **distinta**
+      de la que ya tienen los otros movimientos de ese texto: con la misma, todos
+      quedan fuera de la lista y no sale la pregunta. Si solo quieres mirar,
+      pulsa `No, only this one` y luego `Undo`.
 
 16. Pulsa `Undo`. **Debes ver** la categoría anterior en la línea y el texto
     `Change undone`, ya sin botón.
@@ -791,7 +799,7 @@ enseña así, con la casilla `Hide what does not count` quitada:
 |---|---|---|---|
 | Elegir una categoría en una línea | Solo la categoría de ese movimiento. Funciona igual si está pendiente o confirmado | Importe, fecha, concepto y estado (no se puede confirmar ni devolver a pendiente desde aquí) | `Undo` en la línea verde. O volviendo a abrir el editor y eligiendo la categoría de antes (o `No category`) |
 | `Exclude from totals` / `Include in totals` | Solo la marca de «no cuenta en las sumas» de los movimientos marcados. Las tres cifras se vuelven a pedir al backend. En un movimiento de depósito la marca se guarda, pero no cambia ninguna cifra (desde la feature 57 del backend) | Importe, fecha, concepto, categoría y estado. El movimiento **no se borra ni se esconde** | `Undo`, que devuelve exactamente los que cambiaron. O seleccionándolos y pulsando la acción contraria |
-| `Create rule` en la pregunta que sale tras cambiar una categoría (desde la feature 34) | Crea una regla con el texto del campo y la categoría que elegiste, y el backend pone esa categoría a los movimientos que la pregunta enseñaba | Lo que categorizaste a mano, y lo que ya categorizó otra regla. Importe, fecha, concepto y estado | Igual que `Create rule` desde el editor: la regla, borrándola en `Rules`; lo que movió **no se deshace desde la aplicación** |
+| `Change N movements` en la pregunta que sale tras cambiar una categoría (desde la feature 45; sustituye al `Create rule` de la pregunta de la feature 34) | Solo la categoría de los movimientos marcados de la lista, que pasan a la que elegiste y quedan como puestos a mano (`Set by you`). No crea ninguna regla. El mes se vuelve a pedir solo | Los desmarcados y la línea que tocaste (que ya tenía su cambio). Importe, fecha, concepto y estado. Ninguna suma | **No se deshace desde la aplicación**: el `Undo` de la línea verde deshace solo la línea que tocaste. Los demás se corrigen movimiento a movimiento |
 | `Create rule` desde el editor | Crea una regla y, desde la feature 33, en ese mismo momento el backend pone su categoría a los pendientes sin categoría que contienen el texto y a los que categorizó el cierre de una importación (confirmados o no). El movimiento del que sale cambia solo si es de esos. El mes se vuelve a pedir solo | Lo que categorizaste a mano, y lo que ya categorizó otra regla. Importe, fecha, concepto y estado | La regla, borrándola en `Rules`. Lo que movió **no se deshace desde la aplicación**: se corrige movimiento a movimiento |
 
 **El `Undo` dura poco.** Solo deshace la última acción, y desaparece al cambiar
@@ -1070,21 +1078,22 @@ uno en uno o varios a la vez. Lo confirmado sale de esta lista.
     **sigue en la lista**: categorizar no es confirmar.
    -- ok
 
-    **Nuevo desde la feature 34, sin probar en tu primera revisión:** si hay
-    otros movimientos que contienen el texto de ese concepto y se moverían a la
-    categoría elegida, debajo de la línea verde y de su `Undo` sale la misma
-    pregunta que en `Movements` (ver el paso 15 de `Movements`): el campo
-    `Text to look for`, cuántos se moverían, `Show the N movements`,
-    `Create rule` y `No, only this one`. Si cambias una fila del final de la
-    lista, la pregunta se ve igual, pegada bajo la barra de arriba con la línea
-    verde y su `Undo`, sin taparlos. `No, only this one` la cierra y solo
-    queda el cambio de esa fila. `Create rule` crea la regla y en lugar de la
-    línea verde del cambio sale
-    `Rule “<texto>” → <categoría> created: N movements categorized.`; la lista
-    se vuelve a pedir y **el `Undo` del cambio de esa fila se pierde**. No sale
-    cuando das categoría a varias filas a la vez con la barra de los pasos 14 a
-    16, ni en los casos que dice `Movements`. `Confirm`, otra acción, el
-    `Undo` o salir de `Review` la cierran sin enviar nada.
+    **Nuevo desde la feature 45, sin probar en tu primera revisión** (sustituye
+    a la pregunta de la feature 34, que ofrecía crear una regla y ya no sale):
+    si hay otros movimientos que contienen el mismo texto que el concepto de esa
+    fila y tienen otra categoría, debajo de la línea verde y de su `Undo` sale
+    la misma pregunta que en `Movements` (ver el paso 15 de `Movements`): cuántos
+    son, la lista con casillas en su recuadro, `Change N movements` y
+    `No, only this one`. Si cambias una fila del final de la lista, la pregunta
+    se ve igual, pegada bajo la barra de arriba con la línea verde y su `Undo`,
+    sin taparlos. `No, only this one` la cierra y solo queda el cambio de esa
+    fila. `Change N movements` cambia solo los marcados y sale
+    `Changed N other movements to <categoría>.`; mientras se mandan, la lista
+    no responde. La lista y el número sin categoría se vuelven a pedir y **el
+    `Undo` sigue ahí y deshace solo esa fila**. No se crea ninguna regla. No
+    sale cuando das categoría a varias filas a la vez con la barra de los pasos
+    14 a 16, ni en los casos que dice `Movements`. `Confirm`, otra acción, el
+    `Undo`, abrir `Create rule` o salir de `Review` la cierran sin enviar nada.
 
 11. Pulsa `Undo`. **Debes ver** la categoría de antes en la fila, y la línea
     verde desaparece.
@@ -1137,7 +1146,7 @@ uno en uno o varios a la vez. Lo confirmado sale de esta lista.
 | Acción | Qué cambia exactamente | Qué no cambia nunca | Cómo se deshace |
 |---|---|---|---|
 | Elegir categoría en una fila, o `Apply category` | Solo la categoría | Importe, fecha, concepto | `Undo`. O eligiendo la de antes (o `No category`) |
-| `Create rule` en la pregunta que sale tras elegir categoría en una fila (desde la feature 34) | Crea una regla con el texto del campo, y el backend pone esa categoría a los movimientos que la pregunta enseñaba | Lo que categorizaste a mano, y lo que ya categorizó otra regla. Importe, fecha, concepto y estado | La regla, borrándola en `Rules`; lo que movió **no se deshace desde la aplicación** |
+| `Change N movements` en la pregunta que sale tras elegir categoría en una fila (desde la feature 45; sustituye al `Create rule` de la pregunta de la feature 34) | Solo la categoría de los movimientos marcados de la lista, que quedan como puestos a mano. No crea ninguna regla | Los desmarcados y la fila que tocaste. Importe, fecha, concepto y estado | **No se deshace desde la aplicación**: el `Undo` deshace solo la fila que tocaste |
 | `Confirm` o `Confirm N movements` | Solo el estado: pasa de pendiente a confirmado y sale de esta lista | Importe, fecha, concepto, categoría | **Solo con `Undo`**, y solo mientras siga en pantalla |
 
 **Cuidado con confirmar.** El `Undo` deshace solo la última acción y desaparece

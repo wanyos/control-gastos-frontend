@@ -15,7 +15,7 @@
           v-if="(store.pendingCount ?? 0) > 0"
           variant="secondary"
           size="sm"
-          :disabled="store.isActing || store.categories === null"
+          :disabled="store.isActing || similar.isSending || store.categories === null"
           data-test="confirm-all-open"
           @click="closingAll = true"
         >
@@ -52,7 +52,7 @@
       :eligible-count="eligibleCount"
       :choice="choice"
       :categories="store.categories"
-      :busy="store.isActing"
+      :busy="store.isActing || similar.isSending"
       @update:choice="(value) => (choice = value)"
       @apply-category="onApplyCategory"
       @confirm="onConfirmSelected"
@@ -64,7 +64,7 @@
     <StickyBelowTopBar
       v-if="hasNotice"
       :keep-clear-of="touchedRow"
-      :busy="store.isActing || rules.isSaving"
+      :busy="store.isActing || rules.isSaving || similar.isSending"
     >
       <RuleCreatedNotice v-if="rules.lastCreated" :saved="rules.lastCreated" />
 
@@ -72,18 +72,17 @@
         v-else
         :summary="store.lastAction?.summary"
         :error="store.actionMessage"
-        :busy="store.isActing"
+        :busy="store.isActing || similar.isSending"
         @undo="onUndo"
       />
 
-      <!-- Under the line of the change and its Undo, never over them (feature 34). -->
-      <OtherMovementsQuestion
-        v-if="rules.question"
-        :question="rules.question"
-        :busy="rules.isSaving"
-        @text="(text) => rules.checkQuestionText(text)"
-        @create="rules.acceptQuestion()"
-        @dismiss="rules.dismissQuestion()"
+      <!-- Under the line of the change and its Undo, never over them (feature 45). -->
+      <SimilarQuestion
+        v-if="similar.question"
+        :question="similar.question"
+        @toggle="similar.toggle"
+        @accept="similar.accept()"
+        @dismiss="similar.dismiss()"
       />
     </StickyBelowTopBar>
 
@@ -126,7 +125,7 @@
           :empty-state="emptyState"
           :selected-ids="store.selectedIds"
           :categories="store.categories"
-          :busy="store.isActing"
+          :busy="store.isActing || similar.isSending"
           @clear="onFilters({ ...EMPTY_FILTERS })"
           @toggle="store.toggleSelection"
           @select-all="store.selectPage"
@@ -190,9 +189,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import SimilarQuestion from '@/features/categorize-similar/components/SimilarQuestion.vue'
+import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import ApplyRulesDialog from '@/features/category-rules/components/ApplyRulesDialog.vue'
 import LastApplyReport from '@/features/category-rules/components/LastApplyReport.vue'
-import OtherMovementsQuestion from '@/features/category-rules/components/OtherMovementsQuestion.vue'
 import RuleCreatedNotice from '@/features/category-rules/components/RuleCreatedNotice.vue'
 import RuleDialog from '@/features/category-rules/components/RuleDialog.vue'
 import { proposeMatchText } from '@/features/category-rules/rules'
@@ -223,6 +223,7 @@ const route = useRoute()
 const router = useRouter()
 const store = useReviewStore()
 const rules = useCategoryRulesStore()
+const similar = useCategorizeSimilarStore()
 
 const listTop = ref<HTMLElement | null>(null)
 
@@ -230,7 +231,7 @@ const listTop = ref<HTMLElement | null>(null)
 const hasNotice = computed(
   () =>
     rules.lastCreated !== null ||
-    rules.question !== null ||
+    (similar.question !== null && similar.question.step !== 'asking') ||
     Boolean(store.lastAction?.summary) ||
     Boolean(store.actionMessage),
 )
@@ -312,8 +313,8 @@ function askOrRun(action: 'confirm' | 'category', count: number): void {
 function run(action: 'confirm' | 'category'): Promise<void> {
   touchedRow.value = null
   rules.dismissCreated()
-  // Several rows at once ask nothing: each may give another text (feature 34, R9).
-  rules.dismissQuestion()
+  // Several rows at once ask nothing: each may give another text (feature 45, R12).
+  similar.dismiss()
   if (action === 'confirm') return store.confirmSelected()
   return store.categorizeSelected(choice.value === 'none' ? null : Number(choice.value))
 }
@@ -334,7 +335,7 @@ const closingAll = ref(false)
 async function onConfirmAll(input: ConfirmAllInput): Promise<void> {
   touchedRow.value = null
   rules.dismissCreated()
-  rules.dismissQuestion()
+  similar.dismiss()
   if (await store.confirmAll(input)) closingAll.value = false
 }
 
@@ -354,7 +355,7 @@ const closedAllSentence = computed(() => {
 const ruling = ref<Movement | null>(null)
 
 function onCreateRule(movement: Movement): void {
-  rules.dismissQuestion()
+  similar.dismiss()
   rules.saveMessage = null
   ruling.value = movement
 }
@@ -396,25 +397,27 @@ async function onSaveRule(rule: NewRule): Promise<void> {
 
 /** The newest notice wins: a queue action puts the rule one away (design.md §7). */
 function onConfirmOne(id: number): void {
+  if (similar.isSending) return
   touchedRow.value = rowSelector(id)
   rules.dismissCreated()
-  rules.dismissQuestion()
+  similar.dismiss()
   void store.confirmOne(id)
 }
 
 /**
  * A change by hand of one row. When the PATCH went through with a category, the screen
- * asks whether the other movements that contain a text get it too (feature 34, R1).
+ * asks which other movements contain the same text (feature 45, R1). A neutral movement
+ * takes no category: nothing to ask (R3).
  */
 async function onCategorizeOne(id: number, categoryId: number | null): Promise<void> {
+  if (similar.isSending) return
   touchedRow.value = rowSelector(id)
   rules.dismissCreated()
-  rules.dismissQuestion()
+  similar.dismiss()
   const updated = await store.categorizeOne(id, categoryId)
-  if (!updated || categoryId === null) return
-  await rules.offerRule({
+  if (!updated || categoryId === null || updated.type === 'neutral') return
+  await similar.ask({
     movementId: updated.id,
-    description: updated.description,
     type: updated.type,
     categoryId,
     categoryName: updated.category?.name ?? findCategory(store.categories, categoryId)?.name ?? '',
@@ -422,13 +425,14 @@ async function onCategorizeOne(id: number, categoryId: number | null): Promise<v
 }
 
 function onUndo(): void {
+  if (similar.isSending) return
   rules.dismissCreated()
-  rules.dismissQuestion()
+  similar.dismiss()
   void store.undoLast()
 }
 
-/** The question is about a change of this screen: leaving it closes it (R13). */
-onBeforeUnmount(() => rules.dismissQuestion())
+/** The question is about a change of this screen: leaving it closes it (feature 45, R10). */
+onBeforeUnmount(() => similar.dismiss())
 
 /** The account selector is filled from the loaded page: no GET /api/accounts (design.md §8). */
 const accounts = computed<MovementAccount[]>(() =>

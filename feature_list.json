@@ -1759,52 +1759,8 @@
       "acceptance": [],
       "checks": [
         {
-          "descripcion": "Cambio la categoría de un movimiento y la aplicación me pregunta si la aplico a los demás que contienen un texto.",
-          "comando": "grep -qF \"a change of category asks the preview with the suggested text and the chosen category and opens the question\" src/features/category-rules/__tests__/store.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/store.spec.ts -t \"a change of category asks the preview with the suggested text and the chosen category and opens the question\" && grep -qF \"changing the category of one row in Review opens the question under the notice\" src/features/review/__tests__/ReviewView.spec.ts && pnpm exec vitest run src/features/review/__tests__/ReviewView.spec.ts -t \"changing the category of one row in Review opens the question under the notice\" && grep -qF \"changing the category of one line in Movements opens the question under the notice\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"changing the category of one line in Movements opens the question under the notice\""
-        },
-        {
-          "descripcion": "Antes de decir que sí, veo cuántos movimientos se moverían y cuáles.",
-          "comando": "grep -qF \"shows how many other movements would move and lists them before anything is created\" src/features/category-rules/__tests__/OtherMovementsQuestion.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/OtherMovementsQuestion.spec.ts -t \"shows how many other movements would move and lists them before anything is created\""
-        },
-        {
-          "descripcion": "Puedo cambiar el texto antes de decidir, y lo que se movería se actualiza.",
-          "comando": "grep -qF \"editing the text asks the preview again and only the last answer counts\" src/features/category-rules/__tests__/store.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/store.spec.ts -t \"editing the text asks the preview again and only the last answer counts\" && grep -qF \"asks again after the text is edited and keeps Create rule off while it checks\" src/features/category-rules/__tests__/OtherMovementsQuestion.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/OtherMovementsQuestion.spec.ts -t \"asks again after the text is edited and keeps Create rule off while it checks\" && grep -qF \"editing the text asks the preview again and the count follows it\" e2e/manual-category-offers-rule.spec.ts && pnpm test:e2e --project=chromium e2e/manual-category-offers-rule.spec.ts -g \"editing the text asks the preview again and the count follows it\""
-        },
-        {
-          "descripcion": "Si digo que sí, se crea la regla y veo cuántos se han movido. (en Movements, en el navegador con el backend simulado, y en Review)",
-          "comando": "grep -qF \"in Movements saying yes creates the rule and the line says how many movements it moved\" e2e/manual-category-offers-rule.spec.ts && pnpm test:e2e --project=chromium e2e/manual-category-offers-rule.spec.ts -g \"in Movements saying yes creates the rule and the line says how many movements it moved\" && grep -qF \"saying yes in Review creates the rule and the line says how many it moved\" src/features/review/__tests__/ReviewView.spec.ts && pnpm exec vitest run src/features/review/__tests__/ReviewView.spec.ts -t \"saying yes in Review creates the rule and the line says how many it moved\""
-        },
-        {
-          "descripcion": "Si digo que no, solo ha cambiado ese movimiento. (y no se crea ninguna regla sin que yo diga que sí)",
-          "comando": "grep -qF \"saying no sends nothing after the change of the one movement\" e2e/manual-category-offers-rule.spec.ts && pnpm test:e2e --project=chromium e2e/manual-category-offers-rule.spec.ts -g \"saying no sends nothing after the change of the one movement\" && grep -qF \"dismissing the question sends nothing\" src/features/category-rules/__tests__/store.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/store.spec.ts -t \"dismissing the question sends nothing\""
-        },
-        {
-          "descripcion": "Si no hay ningún otro movimiento que se movería, no me pregunta, o me dice que no hay ninguno.",
-          "comando": "grep -qF \"asks nothing when no other movement would move\" src/features/category-rules/__tests__/store.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/store.spec.ts -t \"asks nothing when no other movement would move\" && grep -qF \"says no other movement would move and keeps Create rule on\" src/features/category-rules/__tests__/OtherMovementsQuestion.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/OtherMovementsQuestion.spec.ts -t \"says no other movement would move and keeps Create rule on\""
-        },
-        {
-          "descripcion": "No quiero que me pregunte cuando ya existe una regla para ese texto.",
-          "comando": "grep -qF \"asks nothing when a rule already uses the suggested text\" src/features/category-rules/__tests__/store.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/store.spec.ts -t \"asks nothing when a rule already uses the suggested text\""
-        },
-        {
-          "descripcion": "(añadido) Respuesta del 2026-10-18: el texto que se ofrece es el que propondría la lista de reglas propuestas (los cinco ejemplos del contrato).",
-          "comando": "grep -qF \"the suggested text of a description follows the five steps of the contract\" src/features/category-rules/__tests__/rules.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/rules.spec.ts -t \"the suggested text of a description follows the five steps of the contract\""
-        },
-        {
-          "descripcion": "(añadido) Respuesta del 2026-10-18: de dónde salió la categoría se enseña solo cuando la puso el cierre de la importación.",
+          "descripcion": "(añadido) Respuesta del 2026-10-18: de dónde salió la categoría se enseña solo cuando la puso el cierre de la importación. (la pregunta de la F34 la sustituyó la F45 el 2026-12-16, respuesta A de su borrador; sus comprobaciones viven en los checks de la F45)",
           "comando": "grep -qF \"says the category was set when the import was closed only for that source\" src/features/statement/__tests__/StatementRow.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementRow.spec.ts -t \"says the category was set when the import was closed only for that source\" && grep -qF \"says the category was set when the import was closed only for that source\" src/features/review/__tests__/MovementRow.spec.ts && pnpm exec vitest run src/features/review/__tests__/MovementRow.spec.ts -t \"says the category was set when the import was closed only for that source\""
-        },
-        {
-          "descripcion": "(añadido) Al dar una categoría a varias filas a la vez en Review no se pregunta nada.",
-          "comando": "grep -qF \"giving a category to several rows at once asks nothing\" src/features/review/__tests__/ReviewView.spec.ts && pnpm exec vitest run src/features/review/__tests__/ReviewView.spec.ts -t \"giving a category to several rows at once asks nothing\""
-        },
-        {
-          "descripcion": "(añadido) La pregunta no tapa la línea del cambio ni su Undo y se ve aunque cambie una fila del final de la lista.",
-          "comando": "grep -qF \"the question about other movements sits under the notice and is in view from a low row\" e2e/action-notice-in-view.spec.ts && pnpm test:e2e --project=chromium e2e/action-notice-in-view.spec.ts -g \"the question about other movements sits under the notice and is in view from a low row\""
-        },
-        {
-          "descripcion": "(añadido) Si crear la regla falla, me lo dice en la pregunta y no ha cambiado nada más.",
-          "comando": "grep -qF \"a rejected create from the question says why and changes nothing else\" src/features/category-rules/__tests__/store.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/store.spec.ts -t \"a rejected create from the question says why and changes nothing else\" && grep -qF \"paints the failure of a create inside the question\" src/features/category-rules/__tests__/OtherMovementsQuestion.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/OtherMovementsQuestion.spec.ts -t \"paints the failure of a create inside the question\""
         }
       ],
       "sdd": true,
@@ -2782,6 +2738,137 @@
         {
           "descripcion": "(añadido) Si la respuesta no trae bien el bloque de lo ya mirado, la pantalla dice que no se pudo cargar y deja reintentar.",
           "comando": "grep -qF \"rejects a needs attention response without a well formed looked at block\" src/features/needs-attention/__tests__/service.spec.ts && pnpm exec vitest run src/features/needs-attention/__tests__/service.spec.ts -t \"rejects a needs attention response without a well formed looked at block\""
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "name": "categorize-similar",
+      "title": "Al poner una categoría a un movimiento, ofrecer ponérsela también a los demás que son de lo mismo",
+      "sdd": true,
+      "status": "done",
+      "intent": {
+        "que_quiero": "Cuando pongo una categoría a un movimiento que tiene otros de lo mismo, que me diga cuántos y cuáles antes de tocarlos, y yo digo sí o no. Poder desmarcar los que no quiero; de entrada, todo marcado menos lo que puse a mano. Si digo que sí, solo se cambian los que ya hay: no se crea ninguna regla. Si no tiene otros de lo mismo, que no me pregunte nada.",
+        "por_que": "Idea 2 de ../docs/ideas-de-mejora.md: «Tengo 20 movimientos que son de lo mismo, con darle la categoría a uno automáticamente se ponga para todos.» El backend ya dice cuáles son de lo mismo (su feature 74, 2026-12-16: GET /api/movements/:id/similar). Que no se cree ninguna regla lo decidí en la hoja de esa feature del backend (punto 3).",
+        "como_se_que_esta_bien": [
+          "Pongo una categoría a un movimiento en Movements o en Review y, si hay otros de lo mismo, la app me dice cuántos son y me enseña cuáles, antes de cambiar ninguno. [propuesto por el leader]: en las dos pantallas, como la feature 34",
+          "En la lista veo de cada uno su fecha, su descripción, su importe, su categoría de ahora y de dónde salió (sin categoría, Otros del cierre, por regla, puesta a mano). [propuesto por el leader]: es lo que da el backend",
+          "De entrada están todos marcados menos los que puse yo a mano, y puedo marcar y desmarcar cada uno.",
+          "Los que ya tienen la categoría que acabo de poner no salen en la lista ni cuentan. [propuesto por el leader]: el contrato dice que los descarta la app",
+          "Si digo que sí, cambian solo los marcados, y veo cuántos han cambiado. Los desmarcados se quedan como estaban.",
+          "Si digo que no, solo ha cambiado el movimiento que toqué.",
+          "No se crea ninguna regla, diga que sí o que no.",
+          "Si no hay otros de lo mismo (o el movimiento no admite categoría), no me pregunta nada.",
+          "Si no se puede consultar cuáles son de lo mismo, la categoría del movimiento que toqué se queda guardada igual, y la app me dice que no pudo comprobar si hay otros. [propuesto por el leader]",
+          "Si al cambiar los marcados algo falla, la app me dice cuántos se cambiaron y cuántos no. Con más de 200 van en varias peticiones y las que ya salieron bien no se deshacen. [propuesto por el leader]: es como funciona el backend",
+          "Ninguna suma cambia; solo el reparto por categoría. [propuesto por el leader]: lo garantiza el backend",
+          "Con mis datos de hoy: al movimiento «FRUTAS Y VERDURAS TRES» del 2026-11-08 (id 43306) le salen 24 de lo mismo, todos puestos por regla (comprobado por el leader el 2026-12-16 contra GET /api/movements/43306/similar: matchText \"frutas y verduras tres\", 24 movimientos, los 24 rule).",
+          "Textos en inglés, en el tema oscuro, y ./init.sh y pnpm build en verde. [propuesto por el leader]: estándar del proyecto"
+        ],
+        "que_no_quiero": [
+          "Que se cambie ningún movimiento sin que yo diga que sí.",
+          "Que se cree ninguna regla.",
+          "Tocar el backend. [propuesto por el leader]",
+          "Que pregunte al poner una categoría a varios movimientos seleccionados a la vez: solo al poner la de uno. [propuesto por el leader]"
+        ],
+        "delego_en_agente": [
+          "Cómo se hace la pregunta: en la propia línea o en una ventana, y cómo se ve la lista cuando es larga. [propuesto por el leader]",
+          "Los textos exactos en inglés, con su traducción en la hoja de decisiones."
+        ],
+        "respuestas_del_humano": [
+          "Del 2026-12-16: pidió la feature (idea 2) y un borrador para revisarlo.",
+          "Del 2026-12-16: aprobó el borrador (progress/explorations/categorize-similar-borrador.md), incluido el nombre interno categorize-similar.",
+          "Del 2026-12-16, pregunta A del borrador: la pregunta nueva SUSTITUYE a la de la feature 34 (la que ofrece crear una regla al cambiar a mano una categoría en Movements o Review). Las reglas se siguen creando con Create rule en Review y desde Rules.",
+          "Del 2026-12-16: aprobó la hoja de decisiones (specs/45-categorize-similar/decisions.md) sin cambios, incluido retirar los checks 1-8 y 10-12 de la feature 34 y dejar el 9 (design.md §6.1)."
+        ]
+      },
+      "acceptance": [
+        "Pongo una categoría a un movimiento en Movements o en Review y, si hay otros de lo mismo, la app me dice cuántos son y me enseña cuáles, antes de cambiar ninguno. [propuesto por el leader]: en las dos pantallas, como la feature 34",
+        "En la lista veo de cada uno su fecha, su descripción, su importe, su categoría de ahora y de dónde salió (sin categoría, Otros del cierre, por regla, puesta a mano). [propuesto por el leader]: es lo que da el backend",
+        "De entrada están todos marcados menos los que puse yo a mano, y puedo marcar y desmarcar cada uno.",
+        "Los que ya tienen la categoría que acabo de poner no salen en la lista ni cuentan. [propuesto por el leader]: el contrato dice que los descarta la app",
+        "Si digo que sí, cambian solo los marcados, y veo cuántos han cambiado. Los desmarcados se quedan como estaban.",
+        "Si digo que no, solo ha cambiado el movimiento que toqué.",
+        "No se crea ninguna regla, diga que sí o que no.",
+        "Si no hay otros de lo mismo (o el movimiento no admite categoría), no me pregunta nada.",
+        "Si no se puede consultar cuáles son de lo mismo, la categoría del movimiento que toqué se queda guardada igual, y la app me dice que no pudo comprobar si hay otros. [propuesto por el leader]",
+        "Si al cambiar los marcados algo falla, la app me dice cuántos se cambiaron y cuántos no. Con más de 200 van en varias peticiones y las que ya salieron bien no se deshacen. [propuesto por el leader]: es como funciona el backend",
+        "Ninguna suma cambia; solo el reparto por categoría. [propuesto por el leader]: lo garantiza el backend",
+        "Con mis datos de hoy: al movimiento «FRUTAS Y VERDURAS TRES» del 2026-11-08 (id 43306) le salen 24 de lo mismo, todos puestos por regla (comprobado por el leader el 2026-12-16 contra GET /api/movements/43306/similar: matchText \"frutas y verduras tres\", 24 movimientos, los 24 rule).",
+        "Textos en inglés, en el tema oscuro, y ./init.sh y pnpm build en verde. [propuesto por el leader]: estándar del proyecto"
+      ],
+      "checks": [
+        {
+          "descripcion": "Pongo una categoría a un movimiento en Movements o en Review y, si hay otros de lo mismo, la app me dice cuántos son y me enseña cuáles, antes de cambiar ninguno. [propuesto por el leader]: en las dos pantallas, como la feature 34",
+          "comando": "grep -qF \"asks which movements contain the same text after a change of one movement\" src/features/categorize-similar/__tests__/store.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/store.spec.ts -t \"asks which movements contain the same text after a change of one movement\" && grep -qF \"changing the category of one row in Review asks about the movements with the same text\" src/features/review/__tests__/ReviewView.spec.ts && pnpm exec vitest run src/features/review/__tests__/ReviewView.spec.ts -t \"changing the category of one row in Review asks about the movements with the same text\" && grep -qF \"changing the category of one line in Movements asks about the movements with the same text\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"changing the category of one line in Movements asks about the movements with the same text\" && grep -qF \"shows how many there are and lists them before anything is changed\" src/features/categorize-similar/__tests__/SimilarQuestion.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/SimilarQuestion.spec.ts -t \"shows how many there are and lists them before anything is changed\""
+        },
+        {
+          "descripcion": "En la lista veo de cada uno su fecha, su descripción, su importe, su categoría de ahora y de dónde salió (sin categoría, Otros del cierre, por regla, puesta a mano). [propuesto por el leader]: es lo que da el backend",
+          "comando": "grep -qF \"shows the date, description, signed amount, category and source of each movement\" src/features/categorize-similar/__tests__/SimilarQuestion.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/SimilarQuestion.spec.ts -t \"shows the date, description, signed amount, category and source of each movement\" && grep -qF \"maps the similar answer of the contract example\" src/features/categorize-similar/__tests__/service.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/service.spec.ts -t \"maps the similar answer of the contract example\""
+        },
+        {
+          "descripcion": "De entrada están todos marcados menos los que puse yo a mano, y puedo marcar y desmarcar cada uno.",
+          "comando": "grep -qF \"ticks every movement except those set by hand\" src/features/categorize-similar/__tests__/texts.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/texts.spec.ts -t \"ticks every movement except those set by hand\" && grep -qF \"ticks and unticks each movement and the button counts the ticked ones\" src/features/categorize-similar/__tests__/SimilarQuestion.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/SimilarQuestion.spec.ts -t \"ticks and unticks each movement and the button counts the ticked ones\""
+        },
+        {
+          "descripcion": "Los que ya tienen la categoría que acabo de poner no salen en la lista ni cuentan. [propuesto por el leader]: el contrato dice que los descarta la app",
+          "comando": "grep -qF \"leaves out the movements that already have the chosen category\" src/features/categorize-similar/__tests__/texts.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/texts.spec.ts -t \"leaves out the movements that already have the chosen category\""
+        },
+        {
+          "descripcion": "Si digo que sí, cambian solo los marcados, y veo cuántos han cambiado. Los desmarcados se quedan como estaban.",
+          "comando": "grep -qF \"saying yes sends only the ticked ids and the category, 200 at most per request\" src/features/categorize-similar/__tests__/store.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/store.spec.ts -t \"saying yes sends only the ticked ids and the category, 200 at most per request\" && grep -qF \"after yes says how many changed and makes Review and Movements ask again\" src/features/categorize-similar/__tests__/store.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/store.spec.ts -t \"after yes says how many changed and makes Review and Movements ask again\" && grep -qF \"asks the page again and keeps the Undo when other movements were changed\" src/features/review/__tests__/store.spec.ts && pnpm exec vitest run src/features/review/__tests__/store.spec.ts -t \"asks the page again and keeps the Undo when other movements were changed\" && grep -qF \"asks the month again quietly when other movements were changed\" src/features/statement/__tests__/store.spec.ts && pnpm exec vitest run src/features/statement/__tests__/store.spec.ts -t \"asks the month again quietly when other movements were changed\""
+        },
+        {
+          "descripcion": "Si digo que sí, cambian solo los marcados, y veo cuántos han cambiado. Los desmarcados se quedan como estaban. (en el navegador, con el backend simulado)",
+          "comando": "grep -qF \"in Movements unticking one and saying yes changes only the ticked ones in two requests and says how many\" e2e/categorize-similar.spec.ts && pnpm exec playwright test e2e/categorize-similar.spec.ts --project=chromium -g \"in Movements unticking one and saying yes changes only the ticked ones in two requests and says how many\""
+        },
+        {
+          "descripcion": "Si digo que no, solo ha cambiado el movimiento que toqué.",
+          "comando": "grep -qF \"saying no or another write closes the question and sends nothing\" src/features/categorize-similar/__tests__/store.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/store.spec.ts -t \"saying no or another write closes the question and sends nothing\" && grep -qF \"saying no in Movements sends nothing more than the change of the one movement\" e2e/categorize-similar.spec.ts && pnpm exec playwright test e2e/categorize-similar.spec.ts --project=chromium -g \"saying no in Movements sends nothing more than the change of the one movement\""
+        },
+        {
+          "descripcion": "No se crea ninguna regla, diga que sí o que no.",
+          "comando": "grep -qF \"never sends a rule request, saying yes or no\" src/features/categorize-similar/__tests__/store.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/store.spec.ts -t \"never sends a rule request, saying yes or no\" && grep -qF \"after a change of category by hand Review offers no rule and sends no rule request\" src/features/review/__tests__/ReviewView.spec.ts && pnpm exec vitest run src/features/review/__tests__/ReviewView.spec.ts -t \"after a change of category by hand Review offers no rule and sends no rule request\" && grep -qF \"after a change of category by hand Movements offers no rule and sends no rule request\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"after a change of category by hand Movements offers no rule and sends no rule request\""
+        },
+        {
+          "descripcion": "Si no hay otros de lo mismo (o el movimiento no admite categoría), no me pregunta nada.",
+          "comando": "grep -qF \"opens no question when there is no text or no other movement is left\" src/features/categorize-similar/__tests__/store.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/store.spec.ts -t \"opens no question when there is no text or no other movement is left\""
+        },
+        {
+          "descripcion": "Si no se puede consultar cuáles son de lo mismo, la categoría del movimiento que toqué se queda guardada igual, y la app me dice que no pudo comprobar si hay otros. [propuesto por el leader]",
+          "comando": "grep -qF \"a failed or unreadable check keeps the change and says it could not check\" src/features/categorize-similar/__tests__/store.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/store.spec.ts -t \"a failed or unreadable check keeps the change and says it could not check\" && grep -qF \"rejects a similar answer that does not match the contract\" src/features/categorize-similar/__tests__/service.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/service.spec.ts -t \"rejects a similar answer that does not match the contract\" && grep -qF \"paints the line of how many changed, the partial line and the failed check\" src/features/categorize-similar/__tests__/SimilarQuestion.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/SimilarQuestion.spec.ts -t \"paints the line of how many changed, the partial line and the failed check\""
+        },
+        {
+          "descripcion": "Si al cambiar los marcados algo falla, la app me dice cuántos se cambiaron y cuántos no. Con más de 200 van en varias peticiones y las que ya salieron bien no se deshacen. [propuesto por el leader]: es como funciona el backend",
+          "comando": "grep -qF \"splits the ticked ids in requests of 200 at most\" src/features/categorize-similar/__tests__/texts.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/texts.spec.ts -t \"splits the ticked ids in requests of 200 at most\" && grep -qF \"a failed request stops the rest and says how many changed and how many not\" src/features/categorize-similar/__tests__/store.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/store.spec.ts -t \"a failed request stops the rest and says how many changed and how many not\" && grep -qF \"a failed second request says how many changed and how many not\" e2e/categorize-similar.spec.ts && pnpm exec playwright test e2e/categorize-similar.spec.ts --project=chromium -g \"a failed second request says how many changed and how many not\""
+        },
+        {
+          "descripcion": "Ninguna suma cambia; solo el reparto por categoría. [propuesto por el leader]: lo garantiza el backend (lo que hace la pantalla: manda solo ids y categoryId, nunca excludedFromTotals ni status; que las sumas no cambien lo garantiza el backend)",
+          "comando": "grep -qF \"saying yes sends only the ticked ids and the category, 200 at most per request\" src/features/categorize-similar/__tests__/store.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/store.spec.ts -t \"saying yes sends only the ticked ids and the category, 200 at most per request\""
+        },
+        {
+          "descripcion": "Textos en inglés, en el tema oscuro, y ./init.sh y pnpm build en verde. [propuesto por el leader]: estándar del proyecto",
+          "comando": "pnpm type-check && pnpm lint:oxlint:check && pnpm format:check && pnpm test:unit && pnpm build-only && ./init.sh"
+        },
+        {
+          "descripcion": "Que pregunte al poner una categoría a varios movimientos seleccionados a la vez: solo al poner la de uno. [propuesto por el leader]",
+          "comando": "grep -qF \"giving a category to several rows at once asks about no other movement\" src/features/review/__tests__/ReviewView.spec.ts && pnpm exec vitest run src/features/review/__tests__/ReviewView.spec.ts -t \"giving a category to several rows at once asks about no other movement\""
+        },
+        {
+          "descripcion": "(añadido) Mientras se cambian los marcados, no puedo hacer otro cambio en la pantalla ni mandarlos dos veces.",
+          "comando": "grep -qF \"a second yes while sending sends nothing\" src/features/categorize-similar/__tests__/store.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/store.spec.ts -t \"a second yes while sending sends nothing\" && grep -qF \"keeps its buttons off while sending\" src/features/categorize-similar/__tests__/SimilarQuestion.spec.ts && pnpm exec vitest run src/features/categorize-similar/__tests__/SimilarQuestion.spec.ts -t \"keeps its buttons off while sending\" && grep -qF \"the list of Review is off while the other movements are being changed\" src/features/review/__tests__/ReviewView.spec.ts && pnpm exec vitest run src/features/review/__tests__/ReviewView.spec.ts -t \"the list of Review is off while the other movements are being changed\""
+        },
+        {
+          "descripcion": "(añadido) Tras decir que sí, el Undo de la línea deshace solo el movimiento que toqué.",
+          "comando": "grep -qF \"Undo after saying yes in Review puts back only the movement that was touched\" src/features/review/__tests__/ReviewView.spec.ts && pnpm exec vitest run src/features/review/__tests__/ReviewView.spec.ts -t \"Undo after saying yes in Review puts back only the movement that was touched\""
+        },
+        {
+          "descripcion": "(añadido) Si hago otra cosa en la pantalla sin contestar, la pregunta se cierra sin cambiar nada.",
+          "comando": "grep -qF \"Undo or another write in Movements closes the question about the same text\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"Undo or another write in Movements closes the question about the same text\""
+        },
+        {
+          "descripcion": "(añadido) La pregunta sale debajo de la línea del cambio y de su Undo, sin taparlos, y se ve aunque cambie una fila del final de la lista.",
+          "comando": "grep -qF \"the question about the movements with the same text sits under the notice and is in view from a low row\" e2e/action-notice-in-view.spec.ts && pnpm exec playwright test e2e/action-notice-in-view.spec.ts --project=chromium -g \"the question about the movements with the same text sits under the notice and is in view from a low row\""
         }
       ]
     }

@@ -362,6 +362,11 @@ export function mockApi(answers: {
   rules?: Answer | ((call: ApiCall) => Promise<Response>)
   /** `POST /api/movements/confirm-all` (2026-10-16). */
   confirmAll?: Answer | ((call: ApiCall) => Promise<Response>)
+  /**
+   * Feature 45: `GET /api/movements/:id/similar`, asked after a change of one row. By
+   * default it answers that no other movement contains the same text.
+   */
+  similar?: Answer | ((call: ApiCall) => Promise<Response>)
 }) {
   const calls: ApiCall[] = []
   const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
@@ -377,6 +382,9 @@ export function mockApi(answers: {
     calls.push(call)
     if (method === 'POST' && url.pathname === CONFIRM_ALL && answers.confirmAll) {
       return answers.confirmAll(call)
+    }
+    if (method === 'GET' && SIMILAR_PATH.test(url.pathname)) {
+      return answers.similar ? answers.similar(call) : Promise.resolve(jsonResponse(noneLike(call)))
     }
     if (method === 'PATCH' && url.pathname.startsWith('/api/movements') && answers.patch) {
       return answers.patch(call)
@@ -562,7 +570,7 @@ export function fakeQueue(seed: readonly object[] = [EXPENSE, INCOME, NEUTRAL], 
   }
 }
 
-// ─── Feature 34: where the category came from, and the preview of a rule ─────
+// ─── Feature 34: where the category came from ─────────────────────────────────
 
 /** The root category the closing of an import puts the expenses in. Not in the tree. */
 export const OTHER_EXPENSES = { id: 5, name: 'Otros gastos', kind: 'expense', parentId: null }
@@ -585,42 +593,57 @@ export const CLOSING_EXPENSE = {
   daySequence: 1,
 }
 
-/** One movement of `categorizedMovements` the rule not created yet would move. */
-export const previewMovement = (
+// ─── Feature 45: the other movements that contain the same text ──────────────
+// `GET /api/movements/:id/similar`, shaped like the contract. Invented values.
+
+/** `GET /api/movements/<id>/similar`. */
+export const SIMILAR_PATH = /^\/api\/movements\/(\d+)\/similar$/
+
+/** The id of the touched movement, read from the path of the call. */
+const touchedIdOf = (call: { path: string }): number =>
+  Number(SIMILAR_PATH.exec(call.path)?.[1] ?? Number.NaN)
+
+/** The answer when nothing else contains its text (the contract's `matchText: null`). */
+export const noneLike = (call: { path: string }): Record<string, unknown> => ({
+  movementId: touchedIdOf(call),
+  matchText: null,
+  movements: [],
+})
+
+/** One of the other movements that contain the same text, as the contract sends it. */
+export const similarMovement = (
   movementId: number,
   description: string,
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> => ({
   movementId,
+  accountId: 1,
   description,
   bookingDate: '2026-07-18',
   amount: '3.85',
-  type: 'expense',
-  categoryId: 2,
-  categoryName: 'Groceries',
-  rules: [{ ruleId: null, matchText: 'cafeteria central' }],
+  categoryId: 1,
+  categoryName: 'Food',
+  categorySource: 'rule',
   ...overrides,
 })
 
-/** `GET /api/category-rules/preview` 200: what creating the rule would move. */
-export const previewAnswer = (
-  matchText: string,
-  categoryId: number,
-  moved: Record<string, unknown>[],
-) => ({
-  matchText,
-  categoryId,
-  categorization: {
-    categorized: moved.length,
-    categorizedMovements: moved,
-    conflictCount: 0,
-    conflicts: [],
-    unmatched: 140,
-  },
-})
-
-/** Two other movements of `cafeteria central` would move to Groceries. */
-export const PREVIEW_CAFETERIA = previewAnswer('cafeteria central', 2, [
-  previewMovement(31, 'CAFETERIA CENTRAL 0412'),
-  previewMovement(37, 'CAFETERIA CENTRAL 0419', { bookingDate: '2026-07-25', amount: '4.10' }),
-])
+/** Three others of `cafeteria central`: one set by hand, one without a category. */
+export const SIMILAR_CAFETERIA = {
+  movementId: 10,
+  matchText: 'cafeteria central',
+  movements: [
+    similarMovement(31, 'CAFETERÍA CENTRAL 0412'),
+    similarMovement(37, 'CAFETERIA CENTRAL PLZ 0419', {
+      bookingDate: '2026-07-25',
+      amount: '4.10',
+      categorySource: 'manual',
+    }),
+    similarMovement(43, 'CAFETERIA CENTRAL TPV 0502', {
+      bookingDate: '2026-06-02',
+      amount: '2.95',
+      categoryId: null,
+      categoryName: null,
+      categorySource: null,
+    }),
+  ],
+}

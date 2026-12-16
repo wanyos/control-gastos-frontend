@@ -42,7 +42,7 @@
     <StickyBelowTopBar
       v-if="hasNotice"
       :keep-clear-of="touchedRow"
-      :busy="store.isActing || rules.isSaving"
+      :busy="store.isActing || rules.isSaving || similar.isSending"
     >
       <!-- Since feature 34 the line of a created rule is painted here too, as in Review. -->
       <RuleCreatedNotice v-if="rules.lastCreated" :saved="rules.lastCreated" />
@@ -52,18 +52,17 @@
         :summary="store.actionNotice"
         :error="store.actionMessage"
         :undoable="store.canUndo"
-        :busy="store.isActing"
+        :busy="store.isActing || similar.isSending"
         @undo="onUndo"
       />
 
-      <!-- Under the line of the change and its Undo, never over them (feature 34). -->
-      <OtherMovementsQuestion
-        v-if="rules.question"
-        :question="rules.question"
-        :busy="rules.isSaving"
-        @text="(text) => rules.checkQuestionText(text)"
-        @create="rules.acceptQuestion()"
-        @dismiss="rules.dismissQuestion()"
+      <!-- Under the line of the change and its Undo, never over them (feature 45). -->
+      <SimilarQuestion
+        v-if="similar.question"
+        :question="similar.question"
+        @toggle="similar.toggle"
+        @accept="similar.accept()"
+        @dismiss="similar.dismiss()"
       />
     </StickyBelowTopBar>
 
@@ -73,7 +72,7 @@
       v-if="store.isSelecting"
       :selected-count="store.selectedCount"
       :shown-count="store.shown"
-      :busy="store.isActing"
+      :busy="store.isActing || similar.isSending"
       @exclude="askOrWrite(true)"
       @include="askOrWrite(false)"
       @select-all="store.selectAllShown()"
@@ -136,7 +135,7 @@
       :loading-more="store.isLoadingMore"
       :categories="store.categories"
       :editing-id="store.editingId"
-      :busy="store.isActing"
+      :busy="store.isActing || similar.isSending"
       :selectable="store.isSelecting"
       :selected-ids="store.selectedIds"
       @load-more="store.loadMore()"
@@ -196,7 +195,8 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { ListChecks } from '@lucide/vue'
 
-import OtherMovementsQuestion from '@/features/category-rules/components/OtherMovementsQuestion.vue'
+import SimilarQuestion from '@/features/categorize-similar/components/SimilarQuestion.vue'
+import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import RuleCreatedNotice from '@/features/category-rules/components/RuleCreatedNotice.vue'
 import RuleDialog from '@/features/category-rules/components/RuleDialog.vue'
 import { proposeMatchText } from '@/features/category-rules/rules'
@@ -233,6 +233,7 @@ const route = useRoute()
 const router = useRouter()
 const store = useStatementStore()
 const rules = useCategoryRulesStore()
+const similar = useCategorizeSimilarStore()
 
 function syncFromRoute(): void {
   const { month, filters, hideNoise } = fromRouteQuery(route.query)
@@ -296,7 +297,7 @@ const hasNotice = computed(
     Boolean(store.actionNotice) ||
     Boolean(store.actionMessage) ||
     rules.lastCreated !== null ||
-    rules.question !== null,
+    (similar.question !== null && similar.question.step !== 'asking'),
 )
 
 /** `[data-movement-id="<id>"]` of the single line just acted on; null after a batch. */
@@ -307,21 +308,22 @@ const rowSelector = (id: number): string => `[data-movement-id="${id}"]`
 /** Every write of this screen takes away the line of a created rule and the question. */
 function beforeWrite(): void {
   rules.dismissCreated()
-  rules.dismissQuestion()
+  similar.dismiss()
 }
 
 /**
  * A change by hand of one line. When the PATCH went through with a category, the screen
- * asks whether the other movements that contain a text get it too (feature 34, R1).
+ * asks which other movements contain the same text (feature 45, R1). A neutral movement
+ * takes no category: nothing to ask (R3).
  */
 async function onCategorize(id: number, categoryId: number | null): Promise<void> {
+  if (similar.isSending) return
   touchedRow.value = rowSelector(id)
   beforeWrite()
   const updated = await store.categorize(id, categoryId)
-  if (!updated || categoryId === null) return
-  await rules.offerRule({
+  if (!updated || categoryId === null || updated.type === 'neutral') return
+  await similar.ask({
     movementId: updated.id,
-    description: updated.description,
     type: updated.type,
     categoryId,
     categoryName: updated.category?.name ?? findCategoryName(store.categories, categoryId) ?? '',
@@ -329,12 +331,13 @@ async function onCategorize(id: number, categoryId: number | null): Promise<void
 }
 
 function onUndo(): void {
+  if (similar.isSending) return
   beforeWrite()
   void store.undo()
 }
 
-/** The question is about a change of this screen: leaving it closes it (R13). */
-onBeforeUnmount(() => rules.dismissQuestion())
+/** The question is about a change of this screen: leaving it closes it (feature 45, R10). */
+onBeforeUnmount(() => similar.dismiss())
 
 // ─── Rules from a line (feature 21: R16, R17) ──────────────────────────────
 // The dialog of the F17 as it is. A rule is born from a line; the screen writes nothing
@@ -345,7 +348,7 @@ onBeforeUnmount(() => rules.dismissQuestion())
 const ruling = ref<Movement | null>(null)
 
 function onCreateRule(movement: Movement): void {
-  rules.dismissQuestion()
+  similar.dismiss()
   rules.saveMessage = null
   ruling.value = movement
 }

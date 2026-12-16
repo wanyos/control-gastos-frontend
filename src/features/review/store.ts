@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 
+import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import { useCategoryRulesStore } from '@/features/category-rules/store'
 import type { HttpClient } from '@/services/http'
 import { withKnownDeposit } from '@/shared/deposits'
@@ -356,8 +357,8 @@ export const useReviewStore = defineStore('review', () => {
   /**
    * The category of one row: chosen in the select, saved on its own (R4). Gives back
    * the movement the PATCH answered with, or null when nothing was written (a failure,
-   * or another action in flight): the screen asks about the other movements with it
-   * (feature 34).
+   * or another action in flight): the screen asks about the movements with the same
+   * text with it (feature 45).
    */
   async function categorizeOne(
     id: number,
@@ -509,6 +510,25 @@ export const useReviewStore = defineStore('review', () => {
   watch(
     () => rulesStore.applyRun,
     () => void refreshAfterRules(),
+  )
+
+  // ─── After the other movements with the same text were changed (feature 45, R8) ──
+
+  /**
+   * The yes of the question changed other movements: the page, its totals and both
+   * counts are asked for again. The selection and the Undo stay: the Undo still puts
+   * back only the movement that was touched, which the yes did not send.
+   */
+  async function refreshAfterSimilar(client?: HttpClient): Promise<void> {
+    if (result.value) await refreshAfterAction(client)
+    await refreshPendingCount(client)
+  }
+
+  // Same one-way dependency as with the rules store (design.md §1 of feature 45).
+  const similarStore = useCategorizeSimilarStore()
+  watch(
+    () => similarStore.changedRun,
+    () => void refreshAfterSimilar(),
   )
 
   return {

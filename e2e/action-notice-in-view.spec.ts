@@ -12,9 +12,9 @@ import type { Locator, Page, Route } from '@playwright/test'
 // proxies /api to a real backend on :3000, so without that first route a PATCH, a POST
 // or a DELETE of this file would really be sent.
 //
-// Since feature 34 every change of category of one row asks
-// `GET /api/category-rules/preview`: both screens answer it, by default with no movement
-// the new rule would move, so no question is painted and nothing else changes.
+// Since feature 45 every change of category of one row asks
+// `GET /api/movements/:id/similar`: both screens answer it, by default with no other
+// movement that contains the same text, so no question is painted and nothing else changes.
 //
 // The page needs somewhere to scroll to: the lists are long (64 rows in Review, 66 lines
 // in Movements, 24 pairs in Transfers) and the window is the 1280×720 of the project.
@@ -115,37 +115,46 @@ const movement = (id: number, day: string, index: number, extra: Raw = {}): Raw 
   ...extra,
 })
 
+/** The text two descriptions share: the description without its number. */
+const textOf = (row: Raw): string => String(row.description).replace(/ \d+$/u, '').toLowerCase()
+
 /**
- * The answer of `GET /api/category-rules/preview` for these movements: each one listed as
- * moved by the rule not created yet (`ruleId: null`), as the contract describes it.
+ * The answer of `GET /api/movements/:id/similar` (feature 45), as the contract describes
+ * it: the text of the touched movement and the other movements that contain it. With
+ * `none` the list is empty, so no question is painted.
  */
-const previewAnswer = (route: Route, watch: Watch, moved: (matchText: string) => Raw[]) => {
-  const query = new URL(route.request().url()).searchParams
-  const matchText = (query.get('matchText') ?? '').trim().toLowerCase()
-  const categoryId = Number(query.get('categoryId'))
-  watch.previews.push(`${matchText} → ${categoryId}`)
-  const category = CATEGORY_BY_ID.get(categoryId)
-  const movements = moved(matchText)
+const similarAnswer = (
+  route: Route,
+  watch: Watch,
+  rows: Iterable<Raw>,
+  mode: 'none' | 'matching',
+) => {
+  const id = Number(new URL(route.request().url()).pathname.split('/').at(-2))
+  watch.similar.push(id)
+  const all = [...rows]
+  const touched = all.find((row) => row.id === id)
+  if (!touched) return route.fulfill({ status: 404, json: { statusCode: 404, code: 'NOT_FOUND' } })
+  const matchText = textOf(touched)
+  const others =
+    mode === 'matching'
+      ? all.filter(
+          (row) => row.id !== id && String(row.description).toLowerCase().includes(matchText),
+        )
+      : []
   return route.fulfill({
     json: {
+      movementId: id,
       matchText,
-      categoryId,
-      categorization: {
-        categorized: movements.length,
-        categorizedMovements: movements.map((row) => ({
-          movementId: row.id,
-          description: row.description,
-          bookingDate: row.bookingDate,
-          amount: row.amount,
-          type: row.type,
-          categoryId,
-          categoryName: category?.name ?? '',
-          rules: [{ ruleId: null, matchText }],
-        })),
-        conflictCount: 0,
-        conflicts: [],
-        unmatched: 0,
-      },
+      movements: others.map((row) => ({
+        movementId: row.id,
+        accountId: row.accountId,
+        description: row.description,
+        bookingDate: row.bookingDate,
+        amount: row.amount,
+        categoryId: row.categoryId,
+        categoryName: (row.category as { name?: string } | null)?.name ?? null,
+        categorySource: row.categoryId === null ? null : 'rule',
+      })),
     },
   })
 }
@@ -167,8 +176,8 @@ interface Watch {
   aborted: string[]
   /** Every request that was not a GET, as it travelled. */
   writes: Write[]
-  /** Every `GET /api/category-rules/preview`, as `<matchText> → <categoryId>` (feature 34). */
-  previews: string[]
+  /** The id of every `GET /api/movements/:id/similar` (feature 45). */
+  similar: number[]
   consoleErrors: string[]
   pageErrors: Error[]
 }
@@ -177,7 +186,7 @@ function watchPage(page: Page): Watch {
   const watch: Watch = {
     aborted: [],
     writes: [],
-    previews: [],
+    similar: [],
     consoleErrors: [],
     pageErrors: [],
   }
@@ -236,11 +245,11 @@ async function routeReview(
   options: {
     reject?: boolean
     /**
-     * Feature 34. `none` (the default): the preview finds nothing the new rule would
-     * move, so no question appears. `matching`: it lists every pending row without a
-     * category whose description contains the text, so the question appears.
+     * Feature 45. `none` (the default): no other movement contains the same text, so no
+     * question appears. `matching`: it lists every other row whose description contains
+     * the text of the touched one, so the question appears.
      */
-    preview?: 'none' | 'matching'
+    similar?: 'none' | 'matching'
   } = {},
 ) {
   const rows = new Map<number, Raw>(
@@ -381,19 +390,11 @@ async function routeReview(
       },
     })
   })
-  await page.route('**/api/category-rules/preview*', (route) => {
-    if (route.request().method() !== 'GET') return stop(route)
-    return previewAnswer(route, watch, (matchText) =>
-      options.preview === 'matching'
-        ? [...rows.values()].filter(
-            (row) =>
-              row.status === 'pending_review' &&
-              row.categoryId === null &&
-              String(row.description).toLowerCase().includes(matchText),
-          )
-        : [],
-    )
-  })
+  await page.route('**/api/movements/*/similar', (route) =>
+    route.request().method() === 'GET'
+      ? similarAnswer(route, watch, rows.values(), options.similar ?? 'none')
+      : stop(route),
+  )
 }
 
 const reviewRow = (page: Page, id: number): Locator => page.locator(`[data-movement-id="${id}"]`)
@@ -500,9 +501,9 @@ async function routeMovements(page: Page, watch: Watch, options: { reject?: bool
   })
   await routeNoDoubtful(page)
 
-  // Feature 34: every line here already has a category, so the preview moves nothing.
-  await page.route('**/api/category-rules/preview*', (route) =>
-    route.request().method() === 'GET' ? previewAnswer(route, watch, () => []) : stop(route),
+  // Feature 45: no other line contains the same text, so no question appears.
+  await page.route('**/api/movements/*/similar', (route) =>
+    route.request().method() === 'GET' ? similarAnswer(route, watch, rows, 'none') : stop(route),
   )
 }
 
@@ -1303,7 +1304,7 @@ test('the notice does not cover a row changed while the notice is already showin
   expectNothingUnforeseen(watch)
 })
 
-// ─── The question about other movements (feature 34, R14) ──────────────────
+// ─── The question about the movements with the same text (feature 45, R4) ─────
 
 /** How many of the other 63 descriptions contain `pago peaje autopista`, as the last one does. */
 const TOLL_ROWS = 7
@@ -1319,11 +1320,11 @@ const boxesOf = (page: Page, tests: string[]) =>
     })
   }, tests)
 
-test('the question about other movements sits under the notice and is in view from a low row', async ({
+test('the question about the movements with the same text sits under the notice and is in view from a low row', async ({
   page,
 }) => {
   const watch = watchPage(page)
-  await routeReview(page, watch, { preview: 'matching' })
+  await routeReview(page, watch, { similar: 'matching' })
   await page.goto('/review')
   await expect(page.getByTestId('movement-row')).toHaveCount(REVIEW_ROWS)
 
@@ -1336,14 +1337,12 @@ test('the question about other movements sits under the notice and is in view fr
   await expect(page.getByTestId('action-summary')).toContainText(
     '1 movement categorized as Groceries',
   )
-  const question = page.locator(`${BLOCK} [data-test="other-movements-question"]`)
+  const question = page.locator(`${BLOCK} [data-test="similar-question"]`)
   await expect(question).toHaveCount(1)
-  await expect(question.getByTestId('other-movements-count')).toHaveText(
-    `${TOLL_ROWS} other movements would move to Groceries.`,
+  await expect(question.getByTestId('similar-headline')).toHaveText(
+    `${TOLL_ROWS} other movements contain "pago peaje autopista". Change them to Groceries too?`,
   )
-  await expect(question.getByTestId('other-movements-text').getByRole('textbox')).toHaveValue(
-    'pago peaje autopista',
-  )
+  await expect(question.getByTestId('similar-item')).toHaveCount(TOLL_ROWS)
 
   // The line, its Undo and the question are all in view under the top bar…
   expect(await scrollY(page)).toBeGreaterThan(0)
@@ -1351,20 +1350,24 @@ test('the question about other movements sits under the notice and is in view fr
   await expectInView(page, page.getByTestId('action-summary'))
   await expectInView(page, page.getByTestId('action-undo'))
   await expectInView(page, question)
-  await expectInView(page, question.getByTestId('other-movements-create'))
-  await expectInView(page, question.getByTestId('other-movements-dismiss'))
+  await expectInView(page, question.getByTestId('similar-accept'))
+  await expectInView(page, question.getByTestId('similar-dismiss'))
   // …the question below the line and its Undo, not over them…
-  const boxes = await boxesOf(page, ['action-summary', 'action-undo', 'other-movements-question'])
+  const boxes = await boxesOf(page, ['action-summary', 'action-undo', 'similar-question'])
   if (boxes === null) throw new Error('the line, its Undo or the question is missing')
   const [summary, undo, asked] = boxes
   expect(asked?.top).toBeGreaterThanOrEqual(summary?.bottom ?? Infinity)
   expect(asked?.top).toBeGreaterThanOrEqual(undo?.bottom ?? Infinity)
+  // …the list scrolls inside its own box…
+  const list = question.getByTestId('similar-list')
+  const overflow = await list.evaluate((element) => getComputedStyle(element).overflowY)
+  expect(overflow).toBe('auto')
   // …and the row that was changed is not under the block, now taller.
   await expectRowClearOfNotice(page, last)
   await expect(last.getByTestId('movement-category')).toHaveText('Groceries')
 
-  // One preview, with the suggested text and the category just chosen; one write.
-  expect(watch.previews).toEqual([`pago peaje autopista → ${GROCERIES.id}`])
+  // One question about the touched row; one write, its own.
+  expect(watch.similar).toEqual([REVIEW_LAST_ID])
   expect(watch.writes).toEqual([
     {
       method: 'PATCH',

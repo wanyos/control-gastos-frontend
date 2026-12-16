@@ -105,7 +105,9 @@ src/
                           # pendientes no tienen categoría, con una petición propia de
                           # `pageSize=1` al abrir la pantalla y tras cada acción (#30);
                           # `knownDeposits`: el `deposit` de la última lectura de cada
-                          # movimiento, que se vuelve a poner en la línea tras un PATCH (#31)
+                          # movimiento, que se vuelve a poner en la línea tras un PATCH (#31);
+                          # observa `changedRun` de `categorize-similar` y vuelve a pedir la
+                          # página y los dos recuentos sin quitar el `Undo` (#45)
       service.ts          # GET /api/movements, GET /api/categories (#15);
                           # PATCH /api/movements (#16). El PATCH de UN movimiento bajó a
                           # shared/movements.ts en la #21 y se re-exporta desde aquí
@@ -119,11 +121,10 @@ src/
                           # pintan `Rules` y `Review`) y CategorizedMovementList (sus filas,
                           # una por movimiento categorizado) (#30); SuggestedRuleList y
                           # SuggestedRuleRow (las reglas propuestas de `Rules`, una fila por
-                          # propuesta con su desplegable de categoría y `Create rule`) (#33);
-                          # OtherMovementsQuestion (la pregunta tras cambiar a mano la
-                          # categoría de un movimiento: si la categoría va también a los
-                          # otros movimientos que contienen un texto; la pintan `Review` y
-                          # `Movements`) (#34)
+                          # propuesta con su desplegable de categoría y `Create rule`) (#33).
+                          # La #34 puso aquí OtherMovementsQuestion (la pregunta que ofrecía
+                          # crear una regla tras cambiar a mano una categoría); la #45 la
+                          # sustituyó por la de `categorize-similar/` y la borró
       views/              # RulesView (ruta /rules); desde la #33 pinta también las reglas
                           # propuestas, encima de las reglas propias
       store.ts            # useCategoryRulesStore: lista, diálogos y la pasada bajo demanda;
@@ -131,31 +132,47 @@ src/
                           # en memoria) y `dismissLastApply` (#30); desde la #33, las
                           # propuestas (`loadSuggestions`, `createFromSuggestion`), y
                           # `lastCreated` y `lastApply` guardan también lo que movió crear o
-                          # cambiar una regla; desde la #34, `question`, `offerRule`,
-                          # `checkQuestionText`, `acceptQuestion` y `dismissQuestion` (la
-                          # pregunta tras un cambio a mano de la categoría de una fila)
+                          # cambiar una regla. Las acciones de la pregunta de la #34
+                          # (`question`, `offerRule`, `checkQuestionText`, `acceptQuestion`,
+                          # `dismissQuestion`) las quitó la #45
       service.ts          # GET/POST /api/category-rules, PATCH y DELETE /:id, POST /apply;
                           # `parseApplyResult` valida también `categorizedMovements` y que
                           # tenga tantos elementos como `categorized` (#30); desde la #33,
                           # `getSuggestions` (GET /api/category-rules/suggestions) y
                           # `parseSavedRule`, que exige `categorization` en la respuesta del
-                          # POST y del PATCH (la lee `parseCategorization`, la misma de /apply);
-                          # desde la #34, `getRulePreview` (GET /api/category-rules/preview,
-                          # solo lectura: qué movería una regla sin crearla) y
-                          # `parseRulePreview`, que se queda solo con los movimientos que
-                          # lleva la regla nueva (`ruleId: null`)
+                          # POST y del PATCH (la lee `parseCategorization`, la misma de /apply).
+                          # `getRulePreview` y `parseRulePreview` (GET
+                          # /api/category-rules/preview, de la #34) los quitó la #45: la ruta
+                          # sigue en el contrato, pero el frontend ya no la pide
       rules.ts            # normalización del backend, texto propuesto, umbrales y textos de la
                           # previsualización y de los errores (puras; #17 y #18);
                           # `lastApplyHeadline`, `lastApplyFigures` y `signedAmount` (#30);
-                          # textos de las propuestas y de la regla guardada (#33);
-                          # `suggestionTextOf` (el texto que propondría la lista de
-                          # propuestas para una descripción, pasos 1 a 5 del contrato),
-                          # `TOO_SHORT` y los textos de la pregunta (#34)
+                          # textos de las propuestas y de la regla guardada (#33); `TOO_SHORT`,
+                          # el aviso bajo el campo de un texto demasiado corto (#34). La #45
+                          # quitó `suggestionTextOf` y los textos de la pregunta de la #34
       types.ts            # CategoryRule, NewRule, ApplyResult…; desde la #30, AppliedRule,
                           # CategorizedMovement, `ApplyResult.categorizedMovements` y LastApply;
-                          # desde la #33, SuggestedRule, SavedRule y `LastApply.cause`;
-                          # desde la #34, PreviewMovement, RulePreview, QuestionCheck,
-                          # OtherMovementsQuestionState y ManualChange
+                          # desde la #33, SuggestedRule, SavedRule y `LastApply.cause`. Los
+                          # tipos de la pregunta de la #34 los quitó la #45
+    categorize-similar/   # feature #45: tras poner la categoría a UN movimiento en `Review` o
+                          # en `Movements`, la pregunta de qué otros movimientos contienen el
+                          # mismo texto, con su lista y casillas; con el sí, cambia solo los
+                          # marcados. Nunca crea una regla. Sustituye a la pregunta de la #34.
+                          # La usan `review` y `statement`; solo importa de `shared/`
+      components/         # SimilarQuestion (la pregunta, la lista en un recuadro con su propia
+                          # barra, los botones y las líneas de lo cambiado, de lo cambiado a
+                          # medias y del fallo al consultar; solo recibe estado y emite)
+      store.ts            # useCategorizeSimilarStore: `question`, `isSending`, `changedRun`
+                          # (sube tras un sí con al menos una petición aceptada; `review` y
+                          # `statement` lo observan para volver a pedir su lista), `ask`,
+                          # `toggle`, `accept` (de 200 en 200, se para en el primer fallo) y
+                          # `dismiss`
+      service.ts          # GET /api/movements/:id/similar (`getSimilar`, `parseSimilar`); el
+                          # cambio de los marcados usa `updateMovements` de shared/movements.ts
+                          # con solo `ids` y `categoryId`
+      texts.ts            # todo lo puro: los textos, qué sale marcado de entrada, qué se queda
+                          # fuera de la lista y el reparto en peticiones de 200
+      types.ts            # SimilarMovement, SimilarAnswer, TouchedMovement, SimilarQuestionState
     statement/            # feature #19: el extracto, mi histórico mes a mes; desde la #21
                           # también corrige la categoría de una línea (su única escritura)
       components/         # MonthNav, MonthTotals, StatementList, StatementRow,
@@ -172,7 +189,9 @@ src/
                           # de depósito y las cuenta; `hiddenCount` pasa a computed (#31);
                           # desde la #35 quita y cuenta también lo de entre tus cuentas
                           # (`isBetweenOwnAccounts` de shared/ownership.ts), y tras un PATCH
-                          # vuelve a poner en la línea el `ownership` de la última lectura
+                          # vuelve a poner en la línea el `ownership` de la última lectura;
+                          # observa `changedRun` de `categorize-similar` y vuelve a pedir el
+                          # mes sin quitarlo de la pantalla (#45)
       months.ts           # todo lo puro del mes: rango, salto, URL, agrupación por día y textos
       filters.ts          # los cuatro filtros ↔ querystring de la API y de la URL (#20);
                           # el interruptor `hideNoise` (`hide=true` en la URL,
@@ -390,9 +409,10 @@ src/
 > `Apply rules now`: dice cuántos movimientos movió crear la regla, y `Rules` la pinta
 > también, dentro del mismo `StickyBelowTopBar`. Desde la feature #34 `Movements` también
 > la pinta, en su `StickyBelowTopBar` y en lugar de `StatementActionNotice` mientras está,
-> como `Review`; y en `Review` y en `Movements` la pregunta tras cambiar a mano la
-> categoría de una fila (`OtherMovementsQuestion`) va en ese mismo `StickyBelowTopBar`,
-> debajo de la línea de la última acción y de su `Undo`. Ese componente es un
+> como `Review`. Desde la feature #45, en `Review` y en `Movements` la pregunta de qué otros
+> movimientos contienen el mismo texto (`SimilarQuestion`, de `categorize-similar`) va en
+> ese mismo `StickyBelowTopBar`, debajo de la línea de la última acción y de su `Undo`,
+> donde estaba la pregunta de la #34 (`OtherMovementsQuestion`, borrada). Ese componente es un
 > `div` con `position: sticky`, `top` igual al alto de la barra superior
 > (`--topbar-h`), el fondo de la página (`bg-surface-app`, opaco) y el nivel
 > `--z-sticky`: el mismo de la barra superior, por encima de las etiquetas de día del
@@ -597,6 +617,20 @@ src/
 > monta su vista sigue siendo el router, en `/movements`. Desde la feature #27 el aviso
 > de deshacer sigue copiado; lo que lo deja a la vista con la página bajada no es
 > vocabulario de ninguna pantalla y vive en `shared/components/StickyBelowTopBar.vue`.
+
+> **La pregunta tras cambiar la categoría de un movimiento vive en `categorize-similar`
+> (feature #45).** La usan `Review` y `Movements`, que no se importan entre sí, así que no
+> es de ninguna de las dos; tampoco es de `category-rules`, porque no crea ninguna regla.
+> El sentido es único: `review` → `categorize-similar` y `statement` → `categorize-similar`;
+> `categorize-similar` solo importa de `shared/`. Las dos vistas montan `SimilarQuestion` y
+> llaman a `ask` tras el `PATCH` aceptado de un solo movimiento, y a `dismiss` antes de
+> cualquier otra escritura, al abrir `Create rule` y al salir de la pantalla. Los dos
+> stores **observan** `changedRun`, igual que observan `applyRun` del store de reglas, pero
+> sin quitar el `Undo`: tras el sí, el `Undo` sigue deshaciendo solo el movimiento tocado.
+> Mientras se mandan los marcados (`isSending`), la lista, la barra de selección y el
+> `Undo` de la pantalla están desactivados. Sustituye a la pregunta de la #34, que vivía
+> en `category-rules` y ofrecía crear una regla: su componente, sus acciones, su lectura
+> de `GET /api/category-rules/preview`, sus tipos y sus textos se borraron.
 
 > **Dependencias nuevas de la feature #15.** `AppSidebar.vue` (shared) monta
 > `ReviewCountBadge` de `features/review`, igual que `AppShell` monta `ImportButton`.

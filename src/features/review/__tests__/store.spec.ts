@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
+import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import { useCategoryRulesStore } from '@/features/category-rules/store'
 
 import { API_NETWORK, ApiError, ValidationError } from '@/shared/errors'
@@ -463,7 +464,7 @@ describe('useReviewStore', () => {
       const store = useReviewStore()
       await store.load()
 
-      // Feature 34: the screen asks about the other movements with this answer.
+      // Feature 45: the screen asks about the movements with the same text with this answer.
       const updated = await store.categorizeOne(10, 2)
       expect(updated?.id).toBe(10)
       expect(updated?.description).toBe('CAFETERÍA CENTRAL')
@@ -792,6 +793,48 @@ describe('useReviewStore', () => {
       const rules = useCategoryRulesStore()
 
       rules.applyRun += 1
+      await flushPromises()
+
+      expect(api.movementQueries()).toEqual(['status=pending_review&page=1&pageSize=1'])
+      expect(store.pendingCount).toBe(7)
+    })
+  })
+
+  describe('after the other movements with the same text were changed (feature 45, R8)', () => {
+    it('asks the page again and keeps the Undo when other movements were changed', async () => {
+      const queue = fakeQueue()
+      const api = mockApi({ movements: queue.movements, patch: queue.patch })
+      const store = useReviewStore()
+      const similar = useCategorizeSimilarStore()
+      await store.load()
+      await store.categorizeOne(10, 2)
+      const undo = store.lastAction
+      expect(undo).not.toBeNull()
+      const reads = api.movementQueries().length
+
+      similar.changedRun += 1
+      await flushPromises()
+
+      // The page, the number without a category and the sidebar count.
+      expect(api.movementQueries().slice(reads)).toEqual([
+        'status=pending_review&page=1&pageSize=100',
+        UNCATEGORIZED_QUERY,
+        'status=pending_review&page=1&pageSize=1',
+      ])
+      // Unlike a rules pass, the line of the change and its Undo stay.
+      expect(store.lastAction).toEqual(undo)
+      expect(api.patches()).toHaveLength(1) // the change above, nothing else
+
+      await store.undoLast()
+      expect(api.patches()[1]?.body).toEqual({ ids: [10], categoryId: 1 })
+    })
+
+    it('asks only for the count when no page has been loaded', async () => {
+      const api = mockApi({ movements: json(COUNT_PAGE) })
+      const store = useReviewStore()
+      const similar = useCategorizeSimilarStore()
+
+      similar.changedRun += 1
       await flushPromises()
 
       expect(api.movementQueries()).toEqual(['status=pending_review&page=1&pageSize=1'])

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
+import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import { useCategoryRulesStore } from '@/features/category-rules/store'
 import type { HttpClient } from '@/services/http'
 import { ApiError, ValidationError } from '@/shared/errors'
@@ -495,7 +496,7 @@ describe('useStatementStore', () => {
       const store = useStatementStore()
       await store.show('2026-09')
 
-      // Feature 34: the screen asks about the other movements with this answer.
+      // Feature 45: the screen asks about the movements with the same text with this answer.
       const updated = await store.categorize(10, 2)
       expect(updated?.id).toBe(10)
       expect(updated?.categoryId).toBe(2)
@@ -1871,5 +1872,38 @@ describe('useStatementStore', () => {
       'POST',
       'POST',
     ])
+  })
+
+  // ─── After the other movements with the same text were changed (feature 45, R8) ──
+
+  it('asks the month again quietly when other movements were changed', async () => {
+    const api = mockApi({
+      movements: json(MONTH_PAGE),
+      patch: json(changed(EXPENSE, { categoryId: 2, category: GROCERIES })),
+    })
+    const similar = useCategorizeSimilarStore()
+    const store = useStatementStore()
+
+    // No month on screen yet: nothing is asked about it.
+    similar.changedRun += 1
+    await flushPromises()
+    expect(api.queries()).toEqual([])
+
+    await store.show('2026-09')
+    await store.categorize(10, 2)
+    const undo = store.lastAction
+    expect(undo).not.toBeNull()
+    expect(api.queries()).toHaveLength(1)
+
+    similar.changedRun += 1
+    await flushPromises()
+
+    // Quietly: the same month, no spinner, and the line of the change and its Undo stay.
+    expect(api.queries()).toHaveLength(2)
+    expect(api.queries()[1]).toBe(api.queries()[0])
+    expect(store.isLoading).toBe(false)
+    expect(store.lastAction).toEqual(undo)
+    expect(store.actionNotice).toBe('Categorized as Groceries')
+    expect(api.patches()).toHaveLength(1)
   })
 })

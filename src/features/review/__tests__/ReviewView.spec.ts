@@ -5,6 +5,7 @@ import type { Pinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { Router } from 'vue-router'
 
+import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import { parseApplyResult } from '@/features/category-rules/service'
 import { useCategoryRulesStore } from '@/features/category-rules/store'
 import StickyBelowTopBar from '@/shared/components/StickyBelowTopBar.vue'
@@ -28,7 +29,8 @@ import {
   NOT_FOUND_BODY,
   PAGE_OF_THREE,
   PAGE_TWO,
-  PREVIEW_CAFETERIA,
+  SIMILAR_CAFETERIA,
+  SIMILAR_PATH,
   VALIDATION_ERROR_BODY,
   categorizedMovement,
   changed,
@@ -1195,69 +1197,55 @@ describe('ReviewView', () => {
     })
   })
 
-  describe('the question about the other movements (feature 34)', () => {
+  describe('the question about the movements with the same text (feature 45)', () => {
     const BLOCK = '[data-test="sticky-below-top-bar"]'
-    const QUESTION = '[data-test="other-movements-question"]'
-    const PREVIEW = '/api/category-rules/preview'
+    const QUESTION = '[data-test="similar-question"]'
 
-    /** The two movements the rule would move, and the 201 of creating it. */
-    const CAFETERIA_CREATED = {
-      ...CREATED_RULE,
-      id: 21,
-      matchText: 'cafeteria central',
-      categoryId: 2,
-      category: { id: 2, name: 'Groceries', kind: 'expense', parentId: 1 },
-      categorization: {
-        ...PREVIEW_CAFETERIA.categorization,
-        categorizedMovements: [
-          categorizedMovement(31, 'CAFETERIA CENTRAL 0412', {
-            categoryId: 2,
-            categoryName: 'Groceries',
-            rules: [{ ruleId: 21, matchText: 'cafeteria central' }],
-          }),
-          categorizedMovement(37, 'CAFETERIA CENTRAL 0419', {
-            categoryId: 2,
-            categoryName: 'Groceries',
-            rules: [{ ruleId: 21, matchText: 'cafeteria central' }],
-          }),
-        ],
-      },
-    }
-
-    /** Everything under /api/category-rules: the preview, and the POST when asked. */
-    const rulesApi =
-      (post: () => Promise<Response> = () => Promise.reject(new TypeError('no POST'))) =>
-      (call: ApiCall): Promise<Response> => {
-        if (call.path === PREVIEW) return Promise.resolve(jsonResponse(PREVIEW_CAFETERIA))
-        if (call.method === 'POST' && call.path === RULES) return post()
-        return Promise.reject(new TypeError(`unexpected ${call.method} ${call.path}`))
-      }
-
-    async function changeFirstRow(post?: () => Promise<Response>) {
-      const queue = fakeQueue()
-      const mounted = await mountView('/review', {
-        movements: queue.movements,
-        patch: queue.patch,
-        rules: rulesApi(post),
-      })
-      await mounted.wrapper.get('[data-movement-id="10"] select').setValue('2')
-      await flushPromises()
-      return mounted
-    }
-
-    const questionOf = (pinia: Pinia) => useCategoryRulesStore(pinia).question
-
-    const previews = (calls: ApiCall[]): ApiCall[] => calls.filter((call) => call.path === PREVIEW)
+    const similarCalls = (calls: ApiCall[]): ApiCall[] =>
+      calls.filter((call) => SIMILAR_PATH.test(call.path))
     const writes = (calls: ApiCall[]): string[] =>
       calls.filter((call) => call.method !== 'GET').map((call) => `${call.method} ${call.path}`)
+    const ruleCalls = (calls: ApiCall[]): ApiCall[] =>
+      calls.filter((call) => call.path.startsWith('/api/category-rules'))
 
-    it('changing the category of one row in Review opens the question under the notice', async () => {
-      const { api, wrapper } = await changeFirstRow()
+    /**
+     * The queue of three, answering `/similar` with the three others of `cafeteria
+     * central`, and the change of the ticked ones with `bulk` (by default, accepted).
+     */
+    async function mountWithSimilar(bulk?: (call: ApiCall) => Promise<Response>) {
+      const queue = fakeQueue()
+      return mountView('/review', {
+        movements: queue.movements,
+        patch: (call) => {
+          const body = (call.body ?? {}) as { ids?: number[] }
+          if (call.path === MOVEMENTS && body.ids?.includes(31)) {
+            return bulk
+              ? bulk(call)
+              : Promise.resolve(jsonResponse({ updated: body.ids.length, movements: [] }))
+          }
+          return queue.patch(call)
+        },
+        similar: () => Promise.resolve(jsonResponse(SIMILAR_CAFETERIA)),
+        rules: (call) => Promise.reject(new TypeError(`unexpected ${call.method} ${call.path}`)),
+      })
+    }
 
-      // One preview, with the suggested text of `CAFETERÍA CENTRAL` and the chosen category.
-      expect(previews(api.calls)).toHaveLength(1)
-      expect(previews(api.calls)[0]?.query.get('matchText')).toBe('cafeteria central')
-      expect(previews(api.calls)[0]?.query.get('categoryId')).toBe('2')
+    type View = Awaited<ReturnType<typeof mountView>>['wrapper']
+
+    const changeRow = async (wrapper: View, id = 10, categoryId = '2') => {
+      await wrapper.get(`[data-movement-id="${id}"] select`).setValue(categoryId)
+      await flushPromises()
+    }
+
+    it('changing the category of one row in Review asks about the movements with the same text', async () => {
+      const { api, wrapper } = await mountWithSimilar()
+
+      await changeRow(wrapper)
+
+      // One question about the touched movement, and no write but its own PATCH.
+      expect(similarCalls(api.calls).map((call) => `${call.method} ${call.path}`)).toEqual([
+        'GET /api/movements/10/similar',
+      ])
       expect(writes(api.calls)).toEqual(['PATCH /api/movements/10'])
 
       // In the block under the top bar, after the line of the change and its Undo.
@@ -1270,35 +1258,20 @@ describe('ReviewView', () => {
         Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
       expect(follows(summary.element, question.element)).toBe(true)
       expect(follows(undo.element, question.element)).toBe(true)
-      expect(question.text()).toContain(
-        'Use Groceries for the other movements that contain this text too?',
+      expect(question.get('[data-test="similar-headline"]').text()).toBe(
+        '3 other movements contain "cafeteria central". Change them to Groceries too?',
       )
-      expect(question.text()).toContain('2 other movements would move to Groceries.')
-      expect(
-        question.get<HTMLInputElement>('[data-test="other-movements-text"] input').element.value,
-      ).toBe('cafeteria central')
-    })
+      expect(question.findAll('[data-test="similar-item"]')).toHaveLength(3)
+      // The one set by hand starts unticked.
+      expect(question.get('[data-test="similar-accept"]').text()).toBe('Change 2 movements')
 
-    it('saying yes in Review creates the rule and the line says how many it moved', async () => {
-      const { api, wrapper } = await changeFirstRow(() =>
-        Promise.resolve(jsonResponse(CAFETERIA_CREATED, { status: 201 })),
-      )
-
-      await wrapper.get('[data-test="other-movements-create"]').trigger('click')
-      await flushPromises()
-
-      const posts = api.calls.filter((call) => call.method === 'POST')
-      expect(posts).toHaveLength(1)
-      expect(posts[0]?.body).toEqual({ matchText: 'cafeteria central', categoryId: 2 })
-      // The PATCH of the change and the POST of the yes: no other write.
-      expect(writes(api.calls)).toEqual(['PATCH /api/movements/10', 'POST /api/category-rules'])
+      // Without a category nothing is asked.
+      await changeRow(wrapper, 10, '')
+      expect(similarCalls(api.calls)).toHaveLength(1)
       expect(wrapper.find(QUESTION).exists()).toBe(false)
-      expect(wrapper.get(BLOCK).get('[data-test="rule-created-line"]').text()).toBe(
-        'Rule “cafeteria central” → Groceries created: 2 movements categorized.',
-      )
     })
 
-    it('giving a category to several rows at once asks nothing', async () => {
+    it('giving a category to several rows at once asks about no other movement', async () => {
       const queue = fakeQueue([
         EXPENSE,
         changed(EXPENSE, { id: 14, description: 'CAFETERIA NORTE' }),
@@ -1306,7 +1279,7 @@ describe('ReviewView', () => {
       const { api, wrapper, pinia } = await mountView('/review', {
         movements: queue.movements,
         patch: queue.patch,
-        rules: rulesApi(),
+        similar: () => Promise.resolve(jsonResponse(SIMILAR_CAFETERIA)),
       })
 
       await wrapper.get('[data-test="select-all"] input').setValue(true)
@@ -1316,48 +1289,130 @@ describe('ReviewView', () => {
 
       expect(api.patches()).toHaveLength(1)
       expect(api.patches()[0]?.body).toEqual({ ids: [10, 14], categoryId: 2 })
-      expect(previews(api.calls)).toEqual([])
-      expect(api.calls.some((call) => call.path.startsWith('/api/category-rules'))).toBe(false)
+      expect(similarCalls(api.calls)).toEqual([])
       expect(wrapper.find(QUESTION).exists()).toBe(false)
-      expect(questionOf(pinia)).toBeNull()
+      expect(useCategorizeSimilarStore(pinia).question).toBeNull()
     })
 
-    it('Undo or another action in Review closes the question', async () => {
-      const { api, wrapper, pinia } = await changeFirstRow()
-      expect(wrapper.find(QUESTION).exists()).toBe(true)
+    it('after a change of category by hand Review offers no rule and sends no rule request', async () => {
+      const { api, wrapper } = await mountWithSimilar()
 
-      // Undo closes it, and asks nothing about rules.
+      // Saying no.
+      await changeRow(wrapper)
+      expect(wrapper.find(QUESTION).exists()).toBe(true)
+      await wrapper.get('[data-test="similar-dismiss"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find(QUESTION).exists()).toBe(false)
+
+      // Saying yes.
+      await changeRow(wrapper, 10, '1')
+      await changeRow(wrapper)
+      await wrapper.get('[data-test="similar-accept"]').trigger('click')
+      await flushPromises()
+
+      expect(ruleCalls(api.calls)).toEqual([])
+      expect(wrapper.find('[data-test="other-movements-question"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="rule-created-notice"]').exists()).toBe(false)
+      expect(wrapper.find('[data-test="rule-created-line"]').exists()).toBe(false)
+    })
+
+    it('Undo after saying yes in Review puts back only the movement that was touched', async () => {
+      const { api, wrapper } = await mountWithSimilar()
+      await changeRow(wrapper)
+      const reads = api.movementQueries().length
+
+      await wrapper.get('[data-test="similar-accept"]').trigger('click')
+      await flushPromises()
+
+      // Only the ticked ones and the category travel; the touched one is not sent again.
+      const bulk = api.patches().filter((call) => call.path === MOVEMENTS)
+      expect(bulk.map((call) => call.body)).toEqual([{ ids: [31, 43], categoryId: 2 }])
+      expect(wrapper.get('[data-test="similar-changed"]').text()).toBe(
+        'Changed 2 other movements to Groceries.',
+      )
+      // The page and both counts are asked for again; the line and its Undo stay.
+      const asked = api.movementQueries().slice(reads)
+      expect(asked).toEqual([
+        PAGE_QUERY,
+        UNCATEGORIZED_QUERY,
+        'status=pending_review&page=1&pageSize=1',
+      ])
+      expect(wrapper.get(BLOCK).get('[data-test="action-summary"]').text()).toContain(
+        '1 movement categorized as Groceries',
+      )
+
+      await wrapper.get('[data-test="action-undo"]').trigger('click')
+      await flushPromises()
+
+      // The Undo puts back the touched one alone, with the category it had.
+      expect(writes(api.calls)).toHaveLength(3)
+      expect(api.patches()[2]?.body).toEqual({ ids: [10], categoryId: 1 })
+      expect(wrapper.find('[data-test="similar-changed"]').exists()).toBe(false)
+    })
+
+    it('the list of Review is off while the other movements are being changed', async () => {
+      const sending = deferred()
+      const { api, wrapper } = await mountWithSimilar(sending.answer)
+      await changeRow(wrapper)
+
+      await wrapper.get('[data-test="similar-accept"]').trigger('click')
+      await flushPromises()
+
+      const row = wrapper.get('[data-movement-id="11"]')
+      expect(row.get('select').attributes('disabled')).toBeDefined()
+      expect(row.get('[data-test="movement-confirm"]').attributes('disabled')).toBeDefined()
+      expect(row.get('[data-test="movement-create-rule"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('[data-test="action-undo"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('[data-test="similar-dismiss"]').attributes('disabled')).toBeDefined()
+
+      // A second yes sends nothing more.
+      await wrapper.get('[data-test="similar-accept"]').trigger('click')
+      await flushPromises()
+      expect(api.patches().filter((call) => call.path === MOVEMENTS)).toHaveLength(1)
+
+      sending.resolve(jsonResponse({ updated: 2, movements: [] }))
+      await flushPromises()
+
+      expect(wrapper.get('[data-movement-id="11"] select').attributes('disabled')).toBeUndefined()
+      expect(wrapper.find('[data-test="similar-changed"]').exists()).toBe(true)
+    })
+
+    it('Undo, another action, Create rule or leaving Review closes the question about the same text', async () => {
+      const { api, wrapper, pinia } = await mountWithSimilar()
+      const similar = useCategorizeSimilarStore(pinia)
+
+      await changeRow(wrapper)
+      expect(wrapper.find(QUESTION).exists()).toBe(true)
       await wrapper.get('[data-test="action-undo"]').trigger('click')
       await flushPromises()
       expect(wrapper.find(QUESTION).exists()).toBe(false)
 
-      // Another change opens it again; confirming a row closes it.
-      await wrapper.get('[data-movement-id="10"] select').setValue('2')
-      await flushPromises()
-      expect(wrapper.find(QUESTION).exists()).toBe(true)
+      await changeRow(wrapper)
       await wrapper.get('[data-movement-id="11"] [data-test="movement-confirm"]').trigger('click')
       await flushPromises()
       expect(wrapper.find(QUESTION).exists()).toBe(false)
 
-      // No, only this one closes it and sends nothing.
-      await wrapper.get('[data-movement-id="10"] select').setValue('3')
-      await flushPromises()
+      await changeRow(wrapper, 10, '1')
+      await changeRow(wrapper)
       expect(wrapper.find(QUESTION).exists()).toBe(true)
-      const before = api.calls.length
-      await wrapper.get('[data-test="other-movements-dismiss"]').trigger('click')
+      await wrapper
+        .get('[data-movement-id="10"] [data-test="movement-create-rule"]')
+        .trigger('click')
       await flushPromises()
-      expect(wrapper.find(QUESTION).exists()).toBe(false)
-      expect(api.calls.length).toBe(before)
+      expect(similar.question).toBeNull()
+      document.body.innerHTML = ''
 
-      // Leaving the screen closes it too.
-      await wrapper.get('[data-movement-id="10"] select').setValue('2')
-      await flushPromises()
-      expect(questionOf(pinia)).not.toBeNull()
+      await changeRow(wrapper, 10, '1')
+      await changeRow(wrapper)
+      expect(similar.question).not.toBeNull()
       wrapper.unmount()
-      expect(questionOf(pinia)).toBeNull()
+      expect(similar.question).toBeNull()
 
-      // Nothing about rules was ever written.
-      expect(api.calls.some((call) => call.method === 'POST')).toBe(false)
+      // None of it sent the change of the others.
+      const others = api
+        .patches()
+        .filter((call) => ((call.body ?? {}) as { ids?: number[] }).ids?.includes(31))
+      expect(others).toEqual([])
     })
   })
 })

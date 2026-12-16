@@ -535,7 +535,9 @@ y encima declara las llamadas que sí espera (las rutas posteriores ganan). Moti
 el proxy de `vite.config.ts` reenvía `/api` al backend real de `:3000`, así que una
 llamada no prevista **saldría de verdad** — con la red, se aborta y el test se pone
 rojo, que es lo que queremos ver. La cumplen los **diecinueve** specs de `e2e/` (contados el
-2026-12-04, al añadir `e2e/needs-attention.spec.ts` en la feature #43; el decimoctavo fue
+2026-12-16: la feature #45 borró `e2e/manual-category-offers-rule.spec.ts`, de la #34, y
+añadió `e2e/categorize-similar.spec.ts`, así que el número no cambió; el decimonoveno fue
+`e2e/needs-attention.spec.ts`, de la feature #43, y el decimoctavo
 `e2e/last-imports.spec.ts`, de la feature #42); el smoke
 `app-boot.spec.ts` la incorporó en la higiene del 2026-09-23 (era el único que le
 faltaba) sin que ninguna llamada nueva apareciera: sus tres rutas ya lo cubrían.
@@ -619,6 +621,20 @@ sin botones ni enlaces dentro de los grupos) y pulsa `See everything that needs 
 para llegar a la pantalla, que responde `**/api/needs-attention`. Ya no hay lecturas de
 dudosos de dinero propio antes y después de importar (las quitó la #43); la ruta de
 `ownership=doubtful` que queda contesta solo el número junto a `Transfers` del menú.
+
+`e2e/categorize-similar.spec.ts` (feature #45) cambia la categoría de una línea de
+`Movements` y comprueba la pregunta de qué otros movimientos contienen el mismo texto, con
+una respuesta imitada de `GET /api/movements/:id/similar` de 205 elementos. Escribe: el
+`PATCH` de la línea y los `PATCH /api/movements` en bloque del sí, contestados por
+`page.route` con una imitación con estado. Sus tres tests comprueban que, al desmarcar uno
+y decir que sí, viajan dos peticiones (200 y 4 ids, cada una con solo `ids` y
+`categoryId`); que al decir que no solo viaja el `PATCH` de la línea; y que si la segunda
+petición falla no se manda nada más y la línea dice cuántos cambiaron y cuántos no. Su
+primera ruta aborta cualquier `/api` no prevista y apunta método y ruta en una lista que
+cada test comprueba vacía al acabar. Desde la misma feature,
+`e2e/action-notice-in-view.spec.ts` y `e2e/statement-fix-category.spec.ts` responden
+`GET /api/movements/:id/similar` (por defecto, sin otros movimientos) en lugar de
+`GET /api/category-rules/preview`.
 
 `e2e/needs-attention.spec.ts` (feature #43) entra en `Needs attention` desde el menú, marca
 un descuadre de saldo como revisado y comprueba que sale de la lista: en la sesión solo

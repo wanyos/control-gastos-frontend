@@ -176,24 +176,13 @@ async function prepare(page: Page, options: Options = {}) {
     route.fulfill({ json: { ambiguousCount: 0, ambiguous: [] } }),
   )
   await page.route('**/api/categories', (route) => route.fulfill({ json: CATEGORIES }))
-  // Feature 34: each change of category asks what a rule with its text would move. Here
-  // it moves nothing, so no question is painted; without the route the safety net would
-  // abort it and Chromium would log the failure as an error.
-  await page.route('**/api/category-rules/preview*', (route) => {
-    const query = new URL(route.request().url()).searchParams
-    return route.fulfill({
-      json: {
-        matchText: (query.get('matchText') ?? '').trim().toLowerCase(),
-        categoryId: Number(query.get('categoryId')),
-        categorization: {
-          categorized: 0,
-          categorizedMovements: [],
-          conflictCount: 0,
-          conflicts: [],
-          unmatched: 0,
-        },
-      },
-    })
+  // Feature 45: each change of category of one line asks which other movements contain
+  // the same text. Here none does, so no question is painted; without the route the
+  // first route would abort it and Chromium would log the failure as an error.
+  await page.route('**/api/movements/*/similar', (route) => {
+    if (route.request().method() !== 'GET') return route.abort()
+    const id = Number(new URL(route.request().url()).pathname.split('/').at(-2))
+    return route.fulfill({ json: { movementId: id, matchText: null, movements: [] } })
   })
 
   let written = 0
