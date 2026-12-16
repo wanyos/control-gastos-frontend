@@ -6,7 +6,7 @@ import { investmentGains } from '@/features/investments/__tests__/fixtures'
 import { useInvestmentsStore } from '@/features/investments/store'
 import { needsAttention } from '@/features/needs-attention/__tests__/fixtures'
 import { useNeedsAttentionStore } from '@/features/needs-attention/store'
-import { coherentNetWorth } from '@/features/net-worth/__tests__/fixtures'
+import { accountLastImports, coherentNetWorth } from '@/features/net-worth/__tests__/fixtures'
 import { useNetWorthStore } from '@/features/net-worth/store'
 import { useOverviewStore } from '@/features/overview/store'
 import { useReviewStore } from '@/features/review/store'
@@ -32,6 +32,7 @@ import {
   mockApi,
   networkDown,
 } from './fixtures'
+import { GET_LAST_IMPORTS } from './lastImportsFixtures'
 
 /** What each investment gains (feature 40), asked by the Investments screen. */
 const GET_GAINS = 'GET /api/investments/gains'
@@ -393,6 +394,49 @@ describe('useImportStore', () => {
       // Only the review count.
       expect(api.count(GET_MOVEMENTS)).toBe(1)
       expect(useOverviewStore().core).toBe('idle')
+    })
+
+    // Feature 46: the date of each account comes with the net worth, so the reload of a net
+    // worth already loaded asks it again too.
+    it('refreshes the account dates after an import when net worth was loaded', async () => {
+      const after = accountLastImports()
+      after.accounts[0]!.dataUntil = '2026-09-11'
+      const answers = [accountLastImports(), after]
+      const api = mockApi({
+        pending: json(PENDING_TWO),
+        import: json(FULL_REPORT),
+        netWorth: json(coherentNetWorth()),
+        lastImports: () => Promise.resolve(jsonResponse(answers.shift())),
+      })
+      const netWorth = useNetWorthStore()
+      await netWorth.load()
+      expect(netWorth.lastImports?.accounts[0]?.dataUntil).toBe('2026-08-27')
+      const store = useImportStore()
+      await atConfirm(store)
+
+      await store.start()
+      await flushPromises()
+
+      expect(api.count(GET_NET_WORTH)).toBe(2)
+      expect(api.count(GET_LAST_IMPORTS)).toBe(2)
+      expect(netWorth.lastImports?.accounts[0]?.dataUntil).toBe('2026-09-11')
+      expect(netWorth.lastImportsError).toBeNull()
+    })
+
+    it('does not ask the account dates after an import when net worth was never loaded', async () => {
+      const api = mockApi({
+        pending: json(PENDING_TWO),
+        import: json(FULL_REPORT),
+        lastImports: json(accountLastImports()),
+      })
+      const store = useImportStore()
+      await atConfirm(store)
+
+      await store.start()
+      await flushPromises()
+
+      expect(api.count(GET_LAST_IMPORTS)).toBe(0)
+      expect(useNetWorthStore().lastImports).toBeNull()
     })
 
     it('does not request the net worth when it was never loaded', async () => {

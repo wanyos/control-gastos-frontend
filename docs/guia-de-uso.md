@@ -144,7 +144,8 @@ con cada cuenta y cada producto.
    `/net-worth` y que arriba hay una cifra grande con la etiqueta `Net worth`.
    -- ok
 
-2. Lee la frase bajo la cifra. **Debe** empezar por `As of` y una fecha, decir
+2. Lee la frase bajo la cifra. **Debe** empezar por `Data up to` y una fecha (la
+   más reciente de toda la aplicación; `As of today` si no hay ningún dato), decir
    el total y en cuántos bancos está. Si tienes saldo en cuentas corrientes,
    acaba diciendo qué porcentaje es (`… is idle in checking accounts.`).
    -- la fecha que pone debajo no corresponde con el ultimo import, debria poner la ultima fecha de import para saber
@@ -169,6 +170,15 @@ con cada cuenta y cada producto.
    `As of` y una fecha. Los depósitos dicen `Matures` o `Matured` y una fecha.
    Los demás productos dicen `Valued` y una fecha.
    -- ok
+
+   **Cambiado en la feature 46, sin probar en tu primera revisión:** cada cuenta
+   dice `Data up to` y la fecha de **su** último movimiento, la misma que da la
+   ventana `Last imports` para esa cuenta; ya no repite la fecha de la frase de
+   arriba. Una cuenta sin ningún movimiento dice `No data yet`. Si esas fechas no
+   se han podido leer, o el backend no trae esa cuenta, dice `Date not available`,
+   y el resto de la pantalla se ve igual. Mientras llegan, la línea de la fecha
+   de las cuentas no sale. **Debes ver**, por ejemplo, que Revolut y Openbank
+   enseñan fechas distintas entre sí y distintas de la de la frase.
 
 7. Si hay una tarjeta `Data warnings`, léela. Solo sale cuando el backend
    avisa de algo: un producto sin valoración, una valoración antigua, o un
@@ -1862,7 +1872,7 @@ archivos nuevos, a su lado sale un aviso con cuántos son.
 10. Pulsa `Close` y comprueba, sin recargar: que el aviso de archivos nuevos
     ha bajado o ha desaparecido; que el número junto a `Review` ha subido en
     los movimientos nuevos; y que `Net Worth`, si la habías abierto antes,
-    enseña los saldos nuevos.
+    enseña los saldos nuevos y, desde la feature 46, la fecha nueva de cada cuenta.
 
     **Nuevo desde la feature 35, sin probar en tu primera revisión:** el número
     junto a `Transfers` también se pone al día al terminar la importación.

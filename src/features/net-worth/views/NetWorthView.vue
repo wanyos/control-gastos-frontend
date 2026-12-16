@@ -51,7 +51,7 @@
             :key="bank"
             :label="bankLabel(bank)"
             :amount="bankAmounts.get(bank) ?? null"
-            :last-data-date="netWorth.lastDataDate"
+            :account-dates="accountDates"
             :accounts="netWorth.accounts.accounts.filter((account) => account.bank === bank)"
             :products="netWorth.investments.products.filter((product) => product.bank === bank)"
             :tile-class="bankFills[bank] ?? BANK_FILLS[0]"
@@ -69,6 +69,7 @@ import BaseCard from '@/shared/components/BaseCard.vue'
 import StatCard from '@/shared/components/StatCard.vue'
 import { formatMoney, toCents } from '@/shared/money'
 
+import { accountDateLines } from '../accountDates'
 import { bankLabel, groupByBank, groupByNature, sumOfGroups } from '../breakdown'
 import type { BreakdownGroup, NatureGroupId } from '../breakdown'
 import BankCard from '../components/BankCard.vue'
@@ -126,6 +127,17 @@ const bankFills = computed<Record<string, string>>(() =>
   Object.fromEntries(
     banks.value.map((bank, index) => [bank, BANK_FILLS[index % BANK_FILLS.length] ?? '']),
   ),
+)
+
+/** The date line of each account, from its own last movement (feature 46). */
+const accountDates = computed(() =>
+  netWorth.value
+    ? accountDateLines(
+        netWorth.value.accounts.accounts.map((account) => account.id),
+        store.lastImports,
+        store.lastImportsError !== null,
+      )
+    : null,
 )
 
 const bankAmounts = computed(

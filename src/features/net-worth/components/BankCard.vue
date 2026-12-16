@@ -27,9 +27,7 @@ import BaseCard from '@/shared/components/BaseCard.vue'
 import { formatDate, formatMoney } from '@/shared/money'
 
 import { holdingTypeLabel } from '../issues'
-import { dataUpTo } from '../sentence'
 import type {
-  DateOnly,
   DecimalString,
   InvestmentProduct,
   InvestmentProductType,
@@ -41,8 +39,8 @@ const props = defineProps<{
   label: string
   /** Same figure as the bank row of the breakdown; `null` if it has no row. */
   amount: DecimalString | null
-  /** How far the data goes; null on an empty base. */
-  lastDataDate: DateOnly | null
+  /** Date line of each account by its id (feature 46); `null` while the dates load. */
+  accountDates: ReadonlyMap<number, string> | null
   accounts: NetWorthAccount[]
   products: InvestmentProduct[]
   tileClass: string
@@ -81,7 +79,7 @@ const rows = computed<Row[]>(() => {
     name: accountLabel(account),
     typeLabel: holdingTypeLabel(account.type),
     amount: account.balance,
-    detail: dataUpTo(props.lastDataDate),
+    detail: props.accountDates?.get(account.id),
   }))
   const productRows = [...props.products]
     .sort(

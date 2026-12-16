@@ -4,9 +4,8 @@ import { defineStore } from 'pinia'
 import type { HttpClient } from '@/services/http'
 import { toAppError } from '@/shared/errors'
 import type { AppError } from '@/shared/errors'
-
-import { getLastImports } from './service'
-import type { LastImports } from './types'
+import { getLastImports } from '@/shared/last-imports'
+import type { LastImports } from '@/shared/last-imports'
 
 /**
  * The last imports window (feature 42): asked each time it opens, never on its own.

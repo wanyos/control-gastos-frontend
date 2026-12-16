@@ -35,6 +35,24 @@ const NET_WORTH_SAMPLE = {
   investments: { total: '0.00', products: [], issues: [] },
 }
 
+// Feature 46: Net Worth asks GET /api/last-imports for the date of each account, next to
+// GET /api/net-worth. Invented values, for the account of NET_WORTH_SAMPLE.
+const LAST_IMPORTS_SAMPLE = {
+  asOf: '2026-09-15',
+  accounts: [
+    {
+      accountId: 1,
+      bank: 'n26',
+      alias: 'Main',
+      dataUntil: '2026-09-12',
+      importedAt: '2026-09-15',
+      expectedMonthly: true,
+      gaps: [],
+    },
+  ],
+  products: [],
+}
+
 const PENDING_TWO = {
   totalPending: 2,
   banks: [
@@ -142,6 +160,7 @@ async function prepare(page: Page, answerImport: Parameters<Page['route']>[1]): 
   // Safety net first (later routes win): any other API call is aborted, never proxied.
   await page.route('**/api/**', (route) => route.abort())
   await page.route('**/api/net-worth', (route) => route.fulfill({ json: NET_WORTH_SAMPLE }))
+  await page.route('**/api/last-imports', (route) => route.fulfill({ json: LAST_IMPORTS_SAMPLE }))
   await page.route('**/api/ingestion/pending', (route) => route.fulfill({ json: PENDING_TWO }))
   // The sidebar asks for the review count on mount and after every import (feature 15).
   await page.route('**/api/movements*', (route) =>

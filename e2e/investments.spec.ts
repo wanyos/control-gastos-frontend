@@ -154,6 +154,24 @@ const NET_WORTH_SAMPLE = {
   investments: { total: '0.00', products: [], issues: [] },
 }
 
+// Feature 46: Net Worth asks GET /api/last-imports for the date of each account, next to
+// GET /api/net-worth. Invented values, for the account of NET_WORTH_SAMPLE.
+const LAST_IMPORTS_SAMPLE = {
+  asOf: '2026-11-03',
+  accounts: [
+    {
+      accountId: 1,
+      bank: 'n26',
+      alias: 'Main',
+      dataUntil: '2026-10-30',
+      importedAt: '2026-11-03',
+      expectedMonthly: true,
+      gaps: [],
+    },
+  ],
+  products: [],
+}
+
 test('opens investments and sees the gain of each product and the total', async ({ page }) => {
   const consoleErrors: string[] = []
   page.on('console', (msg) => {
@@ -174,6 +192,7 @@ test('opens investments and sees the gain of each product and the total', async 
     return route.abort()
   })
   await page.route('**/api/net-worth', (route) => route.fulfill({ json: NET_WORTH_SAMPLE }))
+  await page.route('**/api/last-imports', (route) => route.fulfill({ json: LAST_IMPORTS_SAMPLE }))
   // The topbar and the sidebar ask these on every screen (features 13, 15 and 35).
   await page.route('**/api/ingestion/pending', (route) =>
     route.fulfill({ json: { totalPending: 0, banks: [] } }),

@@ -80,7 +80,8 @@ src/
       lastImportsStore.ts # useLastImportsStore: `data`, `isLoading`, `error`, `load()`; se pide
                           # cada vez que se abre la ventana, nunca al cargar la app (#42)
       service.ts          # GET /api/ingestion/pending, POST /api/import (informe completo);
-                          # GET /api/last-imports y su comprobación (`parseLastImports`) (#42);
+                          # GET /api/last-imports y su comprobación (`parseLastImports`)
+                          # estuvieron aquí desde la #42; la #46 los bajó a shared/last-imports.ts;
                           # `parseReportNeedsAttention`: el bloque `needsAttention` del
                           # informe con el parser de listas de `needs-attention`; si falta,
                           # trae `error` o no cumple el contrato, `notChecked` y el resto
@@ -391,6 +392,10 @@ src/
                           # de las dos), el texto junto a la cuenta en `Movements` y
                           # `withKnownOwnership`. Lo usa `statement`; vive en shared/ como
                           # deposits.ts
+    last-imports.ts       # GET /api/last-imports: tipos, `parseLastImports`, `getLastImports` y
+                          # `LAST_IMPORTS_PATH`. Bajó de import/service.ts y import/types.ts en
+                          # la #46 porque lo leen la ventana `Last imports` (`import`) y
+                          # `Net Worth`, para la fecha de cada cuenta (`net-worth`)
     transfers.ts          # las dos rutas de la API de traspasos (feature #24): las leen
                           # el extracto (recuento de dudosos, #23) y la pantalla Transfers
   services/
@@ -697,11 +702,27 @@ src/
 > `holdingTypeLabel` para el tipo de cada producto: el sentido sigue siendo
 > `import` → `net-worth`. La ventana tiene su propio store y no toca el de la
 > importación.
+>
+> **Desde la feature #46 cada cuenta de `Net Worth` enseña la fecha de su último
+> movimiento**, el `dataUntil` de su entrada en `GET /api/last-imports` (por `accountId`),
+> y no la fecha de toda la aplicación (`lastDataDate`), que sigue solo en la frase de
+> arriba. Como `net-worth` no puede importar de `import`, la consulta, sus tipos y su
+> comprobación bajaron a `shared/last-imports.ts`, y las dos features la toman de ahí. El
+> `load()` del store de `net-worth` pide `GET /api/net-worth` y `GET /api/last-imports` a
+> la vez y guarda las fechas aparte (`lastImports`, `lastImportsError`): `isLoading` y
+> `error` siguen siendo solo del patrimonio, que se pinta en cuanto llega. Mientras las
+> fechas no han llegado, las cuentas no llevan línea de fecha; si la consulta falla, o no
+> trae una cuenta, esa cuenta dice `Date not available`; con `dataUntil` a `null`,
+> `No data yet` (`net-worth/accountDates.ts`). Solo escribe las fechas la última petición
+> lanzada. La recarga que el store de `import` ya hacía tras importar las refresca
+> también. La ventana `Last imports` sigue con su propio store
+> (`import/lastImportsStore.ts`), que no comparte estado con el de `net-worth`.
 
 > **Lo que gana cada inversión vive en `investments` (features #38, #39 y #40).** La #38
 > puso lo ganado por cada depósito como segunda petición del store de `net-worth`; la #39
 > lo trasladó tal cual a `features/investments/`, con su propio store, y `net-worth`
-> volvió a una sola petición, `GET /api/net-worth`. La #40 sustituyó esa lectura por
+> volvió a una sola petición, `GET /api/net-worth` (la #46 le añadió `GET /api/last-imports`,
+> para la fecha de cada cuenta). La #40 sustituyó esa lectura por
 > `GET /api/investments/gains`: `InvestmentsView` la pide al montarse y guarda su propio
 > estado de carga y su propio error (`gains`, `gainsLoading`, `gainsError`); si falla, lo
 > dice con `Try again`. Los depósitos son una fila más de las listas de vivas y cerradas, y

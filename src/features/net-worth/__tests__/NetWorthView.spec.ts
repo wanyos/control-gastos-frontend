@@ -6,7 +6,12 @@ import { formatDate } from '@/shared/money'
 
 import type { NetWorth } from '../types'
 import NetWorthView from '../views/NetWorthView.vue'
-import { coherentNetWorth, emptyNetWorth, inconsistentNetWorth } from './fixtures'
+import {
+  accountLastImports,
+  coherentNetWorth,
+  emptyNetWorth,
+  inconsistentNetWorth,
+} from './fixtures'
 
 const NBSP = String.fromCharCode(0xa0)
 const euros = (figure: string) => `${figure}${NBSP}€`
@@ -22,13 +27,24 @@ function jsonResponse(body: unknown, init?: ResponseInit): Response {
   })
 }
 
-/** Mocks only the HTTP boundary: store, service and http client run for real. */
-function mockApi(respond: () => Promise<Response>) {
-  return vi.spyOn(globalThis, 'fetch').mockImplementation(respond)
+type Answer = () => Promise<Response>
+
+const datesOfEachAccount: Answer = () => Promise.resolve(jsonResponse(accountLastImports()))
+
+/**
+ * Mocks only the HTTP boundary: store, service and http client run for real.
+ * `GET /api/last-imports` (feature 46) gets `lastImports`; any other call, `netWorth`.
+ */
+function mockApi(netWorth: Answer, lastImports: Answer = datesOfEachAccount) {
+  return vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation((input) =>
+      new URL(String(input)).pathname === '/api/last-imports' ? lastImports() : netWorth(),
+    )
 }
 
-async function mountLoaded(netWorth: NetWorth) {
-  const fetchSpy = mockApi(() => Promise.resolve(jsonResponse(netWorth)))
+async function mountLoaded(netWorth: NetWorth, lastImports: Answer = datesOfEachAccount) {
+  const fetchSpy = mockApi(() => Promise.resolve(jsonResponse(netWorth)), lastImports)
   const wrapper = mount(NetWorthView, { global: { plugins: [createPinia()] } })
   await flushPromises()
   return { wrapper, fetchSpy }
@@ -52,8 +68,11 @@ describe('NetWorthView', () => {
   it('requests the net worth exactly once on mount (R1)', async () => {
     const { fetchSpy } = await mountLoaded(coherentNetWorth())
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(new URL(String(fetchSpy.mock.calls[0]?.[0])).pathname).toBe('/api/net-worth')
+    // Feature 46: the dates of each account are the only other request.
+    const paths = fetchSpy.mock.calls.map(([input]) => new URL(String(input)).pathname)
+    expect(paths.filter((path) => path === '/api/net-worth')).toHaveLength(1)
+    expect(paths.filter((path) => path === '/api/last-imports')).toHaveLength(1)
+    expect(paths).toHaveLength(2)
   })
 
   it('shows a loading state and no blocks while the request is pending (R2)', async () => {
@@ -228,7 +247,7 @@ describe('NetWorthView', () => {
     expect(account.text()).toContain('Checking account')
     expect(account.text()).toContain('1332')
     expect(account.get('[data-test="holding-date"]').text()).toBe(
-      `Data up to ${formatDate('2026-08-31')}`,
+      `Data up to ${formatDate('2026-08-27')}`,
     )
     const myInvestor = rowByLabel(wrapper, 'bank-card', 'MyInvestor')
     expect(myInvestor.findAll('[data-test="holding-row"]')).toHaveLength(4)
@@ -250,17 +269,15 @@ describe('NetWorthView', () => {
     const { wrapper } = await mountLoaded(coherentNetWorth())
 
     const tails = [
-      ['Bankinter ···1332', '1332'],
-      ['N26 ···3000', '3000'],
-      ['Openbank ···6789', '6789'],
+      ['Bankinter ···1332', '1332', '2026-08-27'],
+      ['N26 ···3000', '3000', '2026-08-19'],
+      ['Openbank ···6789', '6789', '2026-07-30'],
     ] as const
-    for (const [name, tail] of tails) {
+    for (const [name, tail, date] of tails) {
       const row = holdingRow(wrapper, name)
       expect(row.text().split(tail)).toHaveLength(2)
-      // The line under the name keeps the type and the data date.
-      expect(row.get('[data-test="holding-date"]').text()).toBe(
-        `Data up to ${formatDate('2026-08-31')}`,
-      )
+      // The line under the name keeps the type and the data date of the account.
+      expect(row.get('[data-test="holding-date"]').text()).toBe(`Data up to ${formatDate(date)}`)
     }
     expect(holdingRow(wrapper, 'Bankinter ···1332').text()).toContain('Checking account')
   })
@@ -350,6 +367,177 @@ describe('NetWorthView', () => {
     expect(wrapper.text()).not.toContain('Earned by your deposits')
     expect(wrapper.text()).not.toContain('Loading your deposits')
     const paths = fetchSpy.mock.calls.map(([input]) => new URL(String(input)).pathname)
-    expect(paths).toEqual(['/api/net-worth'])
+    // Feature 46 added the dates of each account, and nothing else.
+    expect(paths).toEqual(['/api/net-worth', '/api/last-imports'])
+  })
+
+  // Feature 46: each account shows the date of its own last movement.
+  describe('the date of each account (feature 46)', () => {
+    const accountDate = (wrapper: Wrapper, name: string) =>
+      holdingRow(wrapper, name).find('[data-test="holding-date"]')
+
+    const ACCOUNTS = ['Bankinter ···1332', 'N26 ···3000', 'Openbank ···6789'] as const
+
+    /** The last imports answer with `change` applied to its accounts. */
+    const datesWith =
+      (change: (accounts: ReturnType<typeof accountLastImports>['accounts']) => unknown[]) =>
+      (): Promise<Response> => {
+        const raw = accountLastImports()
+        return Promise.resolve(jsonResponse({ ...raw, accounts: change(raw.accounts) }))
+      }
+
+    it('shows each account its own data date', async () => {
+      const { wrapper } = await mountLoaded(coherentNetWorth())
+
+      expect(accountDate(wrapper, 'Bankinter ···1332').text()).toBe(
+        `Data up to ${formatDate('2026-08-27')}`,
+      )
+      expect(accountDate(wrapper, 'N26 ···3000').text()).toBe(
+        `Data up to ${formatDate('2026-08-19')}`,
+      )
+      expect(accountDate(wrapper, 'Openbank ···6789').text()).toBe(
+        `Data up to ${formatDate('2026-07-30')}`,
+      )
+      // The date of the whole app is in no account line.
+      for (const name of ACCOUNTS) {
+        expect(accountDate(wrapper, name).text()).not.toContain(formatDate('2026-08-31'))
+      }
+    })
+
+    it('matches each date by the account id, whatever the type of the account', async () => {
+      // The answer in another order, and the savings account of Openbank first.
+      const { wrapper } = await mountLoaded(
+        coherentNetWorth(),
+        datesWith((accounts) => [...accounts].sort((a, b) => b.accountId - a.accountId)),
+      )
+
+      expect(accountDate(wrapper, 'Openbank ···6789').text()).toBe(
+        `Data up to ${formatDate('2026-07-30')}`,
+      )
+      expect(holdingRow(wrapper, 'Openbank ···6789').text()).toContain('Savings account')
+      expect(accountDate(wrapper, 'Bankinter ···1332').text()).toBe(
+        `Data up to ${formatDate('2026-08-27')}`,
+      )
+    })
+
+    it('shows No data yet for an account without movements', async () => {
+      const { wrapper } = await mountLoaded(
+        coherentNetWorth(),
+        datesWith((accounts) =>
+          accounts.map((entry) =>
+            entry.accountId === 2 ? { ...entry, dataUntil: null, importedAt: null } : entry,
+          ),
+        ),
+      )
+
+      expect(accountDate(wrapper, 'N26 ···3000').text()).toBe('No data yet')
+      expect(accountDate(wrapper, 'Bankinter ···1332').text()).toBe(
+        `Data up to ${formatDate('2026-08-27')}`,
+      )
+    })
+
+    it.each<[string, Answer]>([
+      ['network down', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['HTTP 500', () => Promise.resolve(jsonResponse({ message: 'boom' }, { status: 500 }))],
+      [
+        'an answer off the contract',
+        () => Promise.resolve(jsonResponse({ ...accountLastImports(), accounts: {} })),
+      ],
+    ])(
+      'keeps the page and shows Date not available when last imports fails (%s)',
+      async (_name, failure) => {
+        const ok = await mountLoaded(coherentNetWorth())
+        const blocksOf = (wrapper: Wrapper) =>
+          ['a', 'b'].map((block) => wrapper.get(`[data-test="net-worth-block-${block}"]`).html())
+        const figuresOf = (wrapper: Wrapper) =>
+          wrapper.findAll('[data-test="money"]').map((money) => money.text())
+        const expectedBlocks = blocksOf(ok.wrapper)
+        const expectedFigures = figuresOf(ok.wrapper)
+        ok.wrapper.unmount()
+        vi.restoreAllMocks()
+
+        const { wrapper } = await mountLoaded(coherentNetWorth(), failure)
+
+        expect(wrapper.find('[data-test="net-worth-error"]').exists()).toBe(false)
+        expect(wrapper.find('[data-test="net-worth-loading"]').exists()).toBe(false)
+        // Total, sentence, both breakdowns and every figure, as with the dates.
+        expect(blocksOf(wrapper)).toEqual(expectedBlocks)
+        expect(figuresOf(wrapper)).toEqual(expectedFigures)
+        expect(wrapper.findAll('[data-test="bank-card"]')).toHaveLength(5)
+        for (const name of ACCOUNTS) {
+          expect(accountDate(wrapper, name).text()).toBe('Date not available')
+        }
+        // Never the date of the whole app instead.
+        expect(wrapper.get('[data-test="net-worth-block-e"]').text()).not.toContain(
+          `Data up to ${formatDate('2026-08-31')}`,
+        )
+        expect(accountDate(wrapper, 'Global Fund').text()).toBe(
+          `Valued ${formatDate('2026-08-29')}`,
+        )
+      },
+    )
+
+    it('shows Date not available for an account missing from last imports', async () => {
+      const { wrapper } = await mountLoaded(
+        coherentNetWorth(),
+        datesWith((accounts) => accounts.filter((entry) => entry.accountId !== 3)),
+      )
+
+      expect(accountDate(wrapper, 'Openbank ···6789').text()).toBe('Date not available')
+      expect(accountDate(wrapper, 'Bankinter ···1332').text()).toBe(
+        `Data up to ${formatDate('2026-08-27')}`,
+      )
+      expect(accountDate(wrapper, 'N26 ···3000').text()).toBe(
+        `Data up to ${formatDate('2026-08-19')}`,
+      )
+    })
+
+    it('paints the net worth without account dates while they load', async () => {
+      const { wrapper } = await mountLoaded(coherentNetWorth(), () => new Promise(() => {}))
+
+      expect(wrapper.find('[data-test="net-worth-loading"]').exists()).toBe(false)
+      for (const block of ['a', 'b', 'e']) {
+        expect(wrapper.find(`[data-test="net-worth-block-${block}"]`).exists()).toBe(true)
+      }
+      expect(wrapper.get('[data-test="net-worth-block-a"]').get('[data-test="money"]').text()).toBe(
+        euros('39.924,05'),
+      )
+      for (const name of ACCOUNTS) {
+        const row = holdingRow(wrapper, name)
+        expect(row.find('[data-test="holding-date"]').exists()).toBe(false)
+        expect(row.find('[data-test="money"]').exists()).toBe(true)
+      }
+      expect(wrapper.text()).not.toContain('Date not available')
+      // The products keep their own line.
+      expect(accountDate(wrapper, 'Global Fund').text()).toBe(`Valued ${formatDate('2026-08-29')}`)
+    })
+
+    it('keeps the global date in the sentence and the product dates', async () => {
+      const netWorth = coherentNetWorth()
+      // A second deposit that has not matured yet, for `Matures …`.
+      netWorth.investments.products.push({
+        id: 16,
+        bank: 'myinvestor',
+        name: 'Deposit 6m',
+        type: 'deposit',
+        value: '0.00',
+        principal: '3000.00',
+        expectedGain: '41.10',
+        maturityDate: '2027-01-20',
+        matured: false,
+      })
+      const { wrapper } = await mountLoaded(netWorth)
+
+      expect(wrapper.get('[data-test="summary-sentence"]').text()).toContain(
+        `Data up to ${formatDate('2026-08-31')}, you have`,
+      )
+      expect(accountDate(wrapper, 'Global Fund').text()).toBe(`Valued ${formatDate('2026-08-29')}`)
+      expect(accountDate(wrapper, 'Robo Portfolio').text()).toBe(
+        `Valued ${formatDate('2026-08-31')}`,
+      )
+      expect(accountDate(wrapper, 'Deposit 12m').text()).toBe(`Matured ${formatDate('2026-08-15')}`)
+      expect(accountDate(wrapper, 'Deposit 6m').text()).toBe(`Matures ${formatDate('2027-01-20')}`)
+      expect(accountDate(wrapper, 'Interest Pot').text()).toBe(`Valued ${formatDate('2026-06-30')}`)
+    })
   })
 })

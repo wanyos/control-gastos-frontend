@@ -151,6 +151,24 @@ const NET_WORTH_SAMPLE = {
   investments: { total: '0.00', products: [], issues: [] },
 }
 
+// Feature 46: Net Worth asks GET /api/last-imports for the date of each account, next to
+// GET /api/net-worth. Invented values, for the account of NET_WORTH_SAMPLE.
+const LAST_IMPORTS_SAMPLE = {
+  asOf: '2026-09-12',
+  accounts: [
+    {
+      accountId: 1,
+      bank: 'n26',
+      alias: 'Main',
+      dataUntil: '2026-09-10',
+      importedAt: '2026-09-12',
+      expectedMonthly: true,
+      gaps: [],
+    },
+  ],
+  products: [],
+}
+
 const COUNT_PAGE = {
   movements: [],
   pagination: { page: 1, pageSize: 1, total: 0, totalPages: 0 },
@@ -205,6 +223,7 @@ async function prepare(page: Page, options: Options = {}) {
     route.fulfill({ json: { totalPending: 0, banks: [] } }),
   )
   await page.route('**/api/net-worth', (route) => route.fulfill({ json: NET_WORTH_SAMPLE }))
+  await page.route('**/api/last-imports', (route) => route.fulfill({ json: LAST_IMPORTS_SAMPLE }))
   await page.route('**/api/movements*', (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: COUNT_PAGE }) : stop(route),
   )

@@ -108,6 +108,24 @@ const NET_WORTH_SAMPLE = {
   investments: { total: '0.00', products: [], issues: [] },
 }
 
+// Feature 46: Net Worth asks GET /api/last-imports for the date of each account, next to
+// GET /api/net-worth. Invented values, for the account of NET_WORTH_SAMPLE.
+const LAST_IMPORTS_SAMPLE = {
+  asOf: '2026-09-12',
+  accounts: [
+    {
+      accountId: 1,
+      bank: 'n26',
+      alias: 'Main',
+      dataUntil: '2026-09-10',
+      importedAt: '2026-09-12',
+      expectedMonthly: true,
+      gaps: [],
+    },
+  ],
+  products: [],
+}
+
 const EMPTY_PAGE = {
   movements: [],
   pagination: { page: 1, pageSize: 200, total: 0, totalPages: 0 },
@@ -177,6 +195,7 @@ async function prepare(page: Page) {
     route.fulfill({ json: { totalPending: 0, banks: [] } }),
   )
   await page.route('**/api/net-worth', (route) => route.fulfill({ json: NET_WORTH_SAMPLE }))
+  await page.route('**/api/last-imports', (route) => route.fulfill({ json: LAST_IMPORTS_SAMPLE }))
   await page.route('**/api/accounts', (route) => route.fulfill({ json: ACCOUNTS }))
   // Feature 23: the permanent note asks for this once per session; without the route
   // the safety net would abort it and Chromium would log the failure as an error.

@@ -17,15 +17,10 @@ import type {
   Categorization,
   CategoryConflict,
   FileError,
-  DataGap,
   FileReport,
   ImportAccount,
   ImportClosing,
   ImportReport,
-  LastImports,
-  LastImportsAccount,
-  LastImportsProduct,
-  LastImportsProductType,
   PendingBank,
   PendingFile,
   PendingFiles,
@@ -36,21 +31,12 @@ import type {
 
 export const PENDING_PATH = '/api/ingestion/pending'
 export const IMPORT_PATH = '/api/import'
-export const LAST_IMPORTS_PATH = '/api/last-imports'
 
 const DRIVE_CONNECTION_ERROR = 'DRIVE_CONNECTION_ERROR'
 const ATTEMPTED_STATUSES = ['imported', 'failed'] as const
-const LAST_IMPORTS_PRODUCT_TYPES: readonly LastImportsProductType[] = [
-  'fund',
-  'etf',
-  'managed_portfolio',
-  'deposit',
-  'savings_account',
-]
 
 const pendingChecks = createValidators(`GET ${PENDING_PATH}`)
 const reportChecks = createValidators(`POST ${IMPORT_PATH}`)
-const lastImportsChecks = createValidators(`GET ${LAST_IMPORTS_PATH}`)
 
 /** Maps `GET /api/ingestion/pending`, or throws ValidationError. */
 export function parsePendingFiles(raw: unknown): PendingFiles {
@@ -354,64 +340,4 @@ export async function runImport(client: HttpClient = http): Promise<ImportReport
 /** True when the backend said it could not talk to Google Drive. */
 export function isDriveError(error: unknown): boolean {
   return error instanceof ApiError && error.apiCode === DRIVE_CONNECTION_ERROR
-}
-
-/**
- * Maps `GET /api/last-imports` (feature 42), or throws ValidationError. Only the shape is
- * checked: the backend's rules (order, empty gaps when not monthly) are painted as they come.
- */
-export function parseLastImports(raw: unknown): LastImports {
-  const v = lastImportsChecks
-
-  const parseGaps = (value: unknown, path: string): DataGap[] =>
-    v.asArray(value, path).map((item, i) => {
-      const gapPath = `${path}[${i}]`
-      const gap = v.asObject(item, gapPath)
-      return {
-        from: v.asDateOnly(gap.from, `${gapPath}.from`),
-        to: v.asDateOnly(gap.to, `${gapPath}.to`),
-      }
-    })
-  const parseLastImportsAccount = (value: unknown, path: string): LastImportsAccount => {
-    const account = v.asObject(value, path)
-    return {
-      accountId: v.asInteger(account.accountId, `${path}.accountId`),
-      bank: v.asText(account.bank, `${path}.bank`),
-      alias: v.asString(account.alias, `${path}.alias`),
-      dataUntil: v.asNullableDateOnly(account.dataUntil, `${path}.dataUntil`),
-      importedAt: v.asNullableDateOnly(account.importedAt, `${path}.importedAt`),
-      expectedMonthly: v.asFlag(account.expectedMonthly, `${path}.expectedMonthly`),
-      gaps: parseGaps(account.gaps, `${path}.gaps`),
-    }
-  }
-  const parseLastImportsProduct = (value: unknown, path: string): LastImportsProduct => {
-    const product = v.asObject(value, path)
-    return {
-      productId: v.asInteger(product.productId, `${path}.productId`),
-      bank: v.asText(product.bank, `${path}.bank`),
-      name: v.asString(product.name, `${path}.name`),
-      type: v.asMember(product.type, LAST_IMPORTS_PRODUCT_TYPES, `${path}.type`),
-      maturityDate: v.asNullableDateOnly(product.maturityDate, `${path}.maturityDate`),
-      dataUntil: v.asNullableDateOnly(product.dataUntil, `${path}.dataUntil`),
-      importedAt: v.asNullableDateOnly(product.importedAt, `${path}.importedAt`),
-      expectedMonthly: v.asFlag(product.expectedMonthly, `${path}.expectedMonthly`),
-      gaps: parseGaps(product.gaps, `${path}.gaps`),
-    }
-  }
-
-  const body = v.asObject(raw, 'response')
-  return {
-    asOf: v.asDateOnly(body.asOf, 'asOf'),
-    accounts: v
-      .asArray(body.accounts, 'accounts')
-      .map((item, i) => parseLastImportsAccount(item, `accounts[${i}]`)),
-    products: v
-      .asArray(body.products, 'products')
-      .map((item, i) => parseLastImportsProduct(item, `products[${i}]`)),
-  }
-}
-
-/** Up to when there is data and when each account and live product was last imported. Read only. */
-export async function getLastImports(client: HttpClient = http): Promise<LastImports> {
-  return parseLastImports(await client<unknown>(LAST_IMPORTS_PATH))
 }

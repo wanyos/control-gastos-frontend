@@ -37,6 +37,24 @@ const NET_WORTH_SAMPLE = {
   investments: { total: '0.00', products: [], issues: [] },
 }
 
+// Feature 46: Net Worth asks GET /api/last-imports for the date of each account, next to
+// GET /api/net-worth. Invented values, for the account of NET_WORTH_SAMPLE.
+const LAST_IMPORTS_SAMPLE = {
+  asOf: '2026-09-12',
+  accounts: [
+    {
+      accountId: 1,
+      bank: 'n26',
+      alias: 'Main',
+      dataUntil: '2026-09-10',
+      importedAt: '2026-09-12',
+      expectedMonthly: true,
+      gaps: [],
+    },
+  ],
+  products: [],
+}
+
 test('app boots: shell mounts with the design system applied and no console errors', async ({
   page,
 }) => {
@@ -52,6 +70,7 @@ test('app boots: shell mounts with the design system applied and no console erro
   // would leave the browser for real; aborting it turns that into a visible failure.
   await page.route('**/api/**', (route) => route.abort())
   await page.route('**/api/net-worth', (route) => route.fulfill({ json: NET_WORTH_SAMPLE }))
+  await page.route('**/api/last-imports', (route) => route.fulfill({ json: LAST_IMPORTS_SAMPLE }))
   // The topbar asks for the pending Drive files on mount (feature 13).
   await page.route('**/api/ingestion/pending', (route) =>
     route.fulfill({ json: { totalPending: 0, banks: [] } }),

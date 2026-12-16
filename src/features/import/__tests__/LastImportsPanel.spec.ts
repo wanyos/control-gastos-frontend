@@ -3,11 +3,11 @@ import { mount } from '@vue/test-utils'
 
 import { ApiError, API_NETWORK, ValidationError } from '@/shared/errors'
 import type { AppError } from '@/shared/errors'
+import { parseLastImports } from '@/shared/last-imports'
+import type { LastImports } from '@/shared/last-imports'
 import { formatDate } from '@/shared/money'
 
 import LastImportsPanel from '../components/LastImportsPanel.vue'
-import { parseLastImports } from '../service'
-import type { LastImports } from '../types'
 import { emptyLastImports, lastImports } from './lastImportsFixtures'
 
 const sample = (): LastImports => parseLastImports(lastImports())

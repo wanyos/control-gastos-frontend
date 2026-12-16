@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest'
 
+import { parseLastImports } from '@/shared/last-imports'
+import type { LastImports } from '@/shared/last-imports'
 import { formatDate } from '@/shared/money'
 
 import { bankGroups, datesText, gapTexts } from '../lastImports'
-import { parseLastImports } from '../service'
-import type { LastImports } from '../types'
 import { lastImports } from './lastImportsFixtures'
 
 const sample = (): LastImports => parseLastImports(lastImports())

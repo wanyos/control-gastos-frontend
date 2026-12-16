@@ -3,9 +3,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
 
 import { ApiError, ValidationError } from '@/shared/errors'
+import { parseLastImports } from '@/shared/last-imports'
 
 import { useLastImportsStore } from '../lastImportsStore'
-import { parseLastImports } from '../service'
 import { deferred, json, jsonResponse, networkDown } from './fixtures'
 import type { Answer } from './fixtures'
 import { emptyLastImports, lastImports, mockLastImports } from './lastImportsFixtures'

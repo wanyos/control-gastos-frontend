@@ -138,3 +138,42 @@ export function emptyNetWorth(): NetWorth {
     investments: { total: '0.00', products: [], issues: [] },
   }
 }
+
+/**
+ * Raw `GET /api/last-imports` for the three accounts of `coherentNetWorth` (feature 46):
+ * each with its own date, none of them the `lastDataDate` of the net worth (2026-08-31),
+ * so a line that repeated the date of the whole app would show. Products are not used
+ * by Net Worth; one is kept so the answer has the contract's shape. Invented values.
+ */
+export function accountLastImports() {
+  const account = (accountId: number, bank: string, alias: string, dataUntil: string | null) => ({
+    accountId,
+    bank,
+    alias,
+    dataUntil,
+    importedAt: dataUntil === null ? null : '2026-09-02',
+    expectedMonthly: true,
+    gaps: [],
+  })
+  return {
+    asOf: '2026-09-12',
+    accounts: [
+      account(1, 'bankinter', 'Main account', '2026-08-27'),
+      account(2, 'n26', 'Daily card', '2026-08-19'),
+      account(3, 'openbank', 'Rainy day', '2026-07-30'),
+    ],
+    products: [
+      {
+        productId: 11,
+        bank: 'myinvestor',
+        name: 'Global Fund',
+        type: 'fund',
+        maturityDate: null,
+        dataUntil: '2026-08-29',
+        importedAt: '2026-09-02',
+        expectedMonthly: true,
+        gaps: [],
+      },
+    ],
+  }
+}

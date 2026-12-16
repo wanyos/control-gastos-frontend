@@ -131,8 +131,12 @@ test('opens the last imports next to Import and sees each account and product', 
 
   await page.goto('/')
   await expect(page.getByTestId('topbar-title')).toHaveText('Net Worth')
-  // Nothing asked until the window opens.
-  expect(api.calls).not.toContain('GET /api/last-imports')
+  // Since feature 46 Net Worth asks it once for the date of each account; its account is
+  // not in this sample, so its line says so once the answer has arrived.
+  await expect(page.getByTestId('holding-date')).toHaveText('Date not available')
+  const lastImportsCalls = () => api.calls.filter((call) => call === 'GET /api/last-imports')
+  // The window asks nothing until it opens: only the one of Net Worth so far.
+  expect(lastImportsCalls()).toHaveLength(1)
 
   const button = page.getByRole('button', { name: 'Last imports' })
   await expect(button).toHaveAttribute('aria-expanded', 'false')
@@ -177,7 +181,8 @@ test('opens the last imports next to Import and sees each account and product', 
   await expect(button).toBeFocused()
   await expect(button).toHaveAttribute('aria-expanded', 'false')
 
-  expect(api.calls.filter((call) => call === 'GET /api/last-imports')).toHaveLength(1)
+  // Opening the window asked it once more, and only once.
+  expect(lastImportsCalls()).toHaveLength(2)
   expect(api.calls.every((call) => call.startsWith('GET '))).toBe(true)
   expect(api.aborted).toEqual([])
   expect(api.consoleErrors).toEqual([])

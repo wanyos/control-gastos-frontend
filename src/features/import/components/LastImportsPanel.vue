@@ -65,9 +65,9 @@ import { computed, useId } from 'vue'
 
 import BaseButton from '@/shared/components/BaseButton.vue'
 import type { AppError } from '@/shared/errors'
+import type { LastImports } from '@/shared/last-imports'
 
 import { LAST_IMPORTS_TITLE, bankGroups } from '../lastImports'
-import type { LastImports } from '../types'
 import LastImportLine from './LastImportLine.vue'
 
 const props = defineProps<{

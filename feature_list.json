@@ -2871,6 +2871,84 @@
           "comando": "grep -qF \"the question about the movements with the same text sits under the notice and is in view from a low row\" e2e/action-notice-in-view.spec.ts && pnpm exec playwright test e2e/action-notice-in-view.spec.ts --project=chromium -g \"the question about the movements with the same text sits under the notice and is in view from a low row\""
         }
       ]
+    },
+    {
+      "id": 46,
+      "name": "net-worth-account-dates",
+      "title": "Cada cuenta de Net Worth enseña su propia fecha",
+      "sdd": false,
+      "status": "done",
+      "intent": {
+        "que_quiero": "Cada cuenta de Net Worth enseña la fecha de su último movimiento, no la de toda la aplicación.",
+        "por_que": "Con la misma fecha en todas, parece que una cuenta está al día cuando su último movimiento es de hace meses. [redactado por el leader a partir del encargo]",
+        "como_se_que_esta_bien": [
+          "Dos cuentas con fechas distintas enseñan cada una la suya.",
+          "Una cuenta sin ningún movimiento pone `No data yet`. [propuesto por el leader]",
+          "Si la consulta de las fechas falla, o no trae esa cuenta, la cuenta pone `Date not available` y el total, los saldos y el resto de la pantalla se ven igual. [el texto, propuesto por el leader]",
+          "Mientras las fechas llegan, la pantalla no espera: se ve todo y el hueco de la fecha está vacío. [propuesto por el leader]",
+          "Después de importar, si Net Worth ya estaba cargada, las fechas se actualizan igual que los saldos. [propuesto por el leader]",
+          "La frase de arriba sigue con la fecha más reciente de toda la aplicación, y las inversiones siguen con `Valued …` y `Matures …`.",
+          "En la aplicación, Revolut y Openbank enseñan su propia fecha."
+        ],
+        "que_no_quiero": [
+          "Tocar el backend, importar nada ni cambiar datos.",
+          "Datos reales en el repositorio: los de los tests son inventados.",
+          "Cambiar ninguna cifra ni la ventana Last imports. [propuesto por el leader]"
+        ],
+        "delego_en_agente": [
+          "Dónde vive la consulta GET /api/last-imports para que la usen net-worth e import. El leader propone src/shared/, porque net-worth no puede importar de import (docs/architecture.md)."
+        ],
+        "respuestas_del_humano": [
+          "Del 2026-12-16: «Lo apruebo», dicho en la sesión del backend y transmitido por ella, sobre el borrador progress/explorations/net-worth-account-dates-borrador.md. Se le enseñaron la tabla de fechas y los textos; que el hueco quede vacío mientras carga, que se actualice tras importar y que no haya hoja de decisiones no se los detalló esa sesión.",
+          "Del 2026-12-16: «Aprobado», dicho en la sesión del frontend, donde tenía delante la lista completa con esos tres puntos."
+        ]
+      },
+      "acceptance": [
+        "BankCard enseña en cada cuenta `Data up to <fecha>` con el `dataUntil` de la entrada de GET /api/last-imports cuyo `accountId` es el `id` de la cuenta, sea cual sea su tipo.",
+        "`dataUntil: null` → `No data yet`.",
+        "Consulta fallida (red, HTTP o respuesta que no cumple el contrato) o cuenta ausente de la respuesta → `Date not available`; nunca la fecha global. Net Worth se ve entera y no enseña su tarjeta de error por esto.",
+        "Mientras GET /api/last-imports no ha contestado, el patrimonio se pinta en cuanto llega y la línea de fecha de las cuentas no sale.",
+        "Las dos peticiones salen a la vez desde `load()` del store de net-worth, con estado propio para las fechas; la recarga que ya hace el store de import tras importar las refresca también. Una respuesta vieja que llega tarde no pisa a la nueva.",
+        "La consulta, sus tipos y su comprobación viven en src/shared/ y las usan `import` y `net-worth`; `net-worth` no importa nada de `import`. La ventana Last imports se comporta igual.",
+        "La frase de arriba sigue usando `lastDataDate`; `Valued …`, `Matures …` y `Matured …` no cambian.",
+        "Las specs de e2e/ que pasan por Net Worth no dependen del backend real por la petición nueva.",
+        "docs/architecture.md, docs/stack.md, docs/guia-de-uso.md y la fila del cabo 13 de docs/roadmap.md dicen lo que hace ahora la pantalla, donde la describan.",
+        "pnpm type-check, lint, format:check, test:unit, build e ./init.sh en verde."
+      ],
+      "checks": [
+        {
+          "descripcion": "Dos cuentas con fechas distintas enseñan cada una la suya.",
+          "comando": "grep -qF \"shows each account its own data date\" src/features/net-worth/__tests__/NetWorthView.spec.ts && pnpm exec vitest run src/features/net-worth/__tests__/NetWorthView.spec.ts -t \"shows each account its own data date\""
+        },
+        {
+          "descripcion": "Una cuenta sin ningún movimiento pone `No data yet`. [propuesto por el leader]",
+          "comando": "grep -qF \"shows No data yet for an account without movements\" src/features/net-worth/__tests__/NetWorthView.spec.ts && pnpm exec vitest run src/features/net-worth/__tests__/NetWorthView.spec.ts -t \"shows No data yet for an account without movements\""
+        },
+        {
+          "descripcion": "Si la consulta de las fechas falla, la cuenta pone `Date not available` y el resto de la pantalla se ve igual.",
+          "comando": "grep -qF \"keeps the page and shows Date not available when last imports fails\" src/features/net-worth/__tests__/NetWorthView.spec.ts && pnpm exec vitest run src/features/net-worth/__tests__/NetWorthView.spec.ts -t \"keeps the page and shows Date not available when last imports fails\""
+        },
+        {
+          "descripcion": "Si la consulta no trae esa cuenta, la cuenta pone `Date not available`.",
+          "comando": "grep -qF \"shows Date not available for an account missing from last imports\" src/features/net-worth/__tests__/NetWorthView.spec.ts && pnpm exec vitest run src/features/net-worth/__tests__/NetWorthView.spec.ts -t \"shows Date not available for an account missing from last imports\""
+        },
+        {
+          "descripcion": "Mientras las fechas llegan, la pantalla no espera: se ve todo y el hueco de la fecha está vacío. [propuesto por el leader]",
+          "comando": "grep -qF \"paints the net worth without account dates while they load\" src/features/net-worth/__tests__/NetWorthView.spec.ts && pnpm exec vitest run src/features/net-worth/__tests__/NetWorthView.spec.ts -t \"paints the net worth without account dates while they load\""
+        },
+        {
+          "descripcion": "Después de importar, si Net Worth ya estaba cargada, las fechas se actualizan igual que los saldos. [propuesto por el leader]",
+          "comando": "grep -qF \"refreshes the account dates after an import when net worth was loaded\" src/features/import/__tests__/store.spec.ts && pnpm exec vitest run src/features/import/__tests__/store.spec.ts -t \"refreshes the account dates after an import when net worth was loaded\""
+        },
+        {
+          "descripcion": "La frase de arriba sigue con la fecha más reciente de toda la aplicación, y las inversiones siguen con `Valued …` y `Matures …`.",
+          "comando": "grep -qF \"keeps the global date in the sentence and the product dates\" src/features/net-worth/__tests__/NetWorthView.spec.ts && pnpm exec vitest run src/features/net-worth/__tests__/NetWorthView.spec.ts -t \"keeps the global date in the sentence and the product dates\""
+        },
+        {
+          "descripcion": "(añadido) La ventana Last imports se comporta igual que antes.",
+          "comando": "pnpm exec playwright test e2e/last-imports.spec.ts --project=chromium"
+        }
+      ]
     }
   ]
 }

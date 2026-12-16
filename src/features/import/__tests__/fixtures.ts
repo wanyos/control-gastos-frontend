@@ -519,6 +519,8 @@ export function mockApi(answers: {
   gains?: Answer
   /** `GET /api/needs-attention`, read by the Needs attention screen (feature 43). */
   needsAttention?: Answer
+  /** `GET /api/last-imports`, read with the net worth for the date of each account (feature 46). */
+  lastImports?: Answer
 }) {
   const calls: string[] = []
   /** The querystring of every doubtful read, in order. */
@@ -542,7 +544,9 @@ export function mockApi(answers: {
               ? answers.gains
               : path === '/api/needs-attention'
                 ? answers.needsAttention
-                : answers.netWorth
+                : path === '/api/last-imports'
+                  ? answers.lastImports
+                  : answers.netWorth
     return answer ? answer() : Promise.reject(new TypeError(`unexpected ${method} ${path}`))
   })
   const count = (call: string) => calls.filter((c) => c === call).length

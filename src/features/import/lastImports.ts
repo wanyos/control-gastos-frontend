@@ -3,9 +3,8 @@
 
 import { holdingTypeLabel } from '@/features/net-worth/issues'
 import { bankLabel } from '@/shared/banks'
+import type { LastImports, LastImportsAccount, LastImportsProduct } from '@/shared/last-imports'
 import { formatDate } from '@/shared/money'
-
-import type { LastImports, LastImportsAccount, LastImportsProduct } from './types'
 
 export const LAST_IMPORTS_TITLE = 'Last imports'
 

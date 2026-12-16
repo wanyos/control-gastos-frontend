@@ -191,6 +191,24 @@ const NET_WORTH_SAMPLE = {
   investments: { total: '0.00', products: [], issues: [] },
 }
 
+// Feature 46: Net Worth asks GET /api/last-imports for the date of each account, next to
+// GET /api/net-worth. Invented values, for the account of NET_WORTH_SAMPLE.
+const LAST_IMPORTS_SAMPLE = {
+  asOf: '2026-09-12',
+  accounts: [
+    {
+      accountId: 1,
+      bank: 'n26',
+      alias: 'Main',
+      dataUntil: '2026-09-10',
+      importedAt: '2026-09-12',
+      expectedMonthly: true,
+      gaps: [],
+    },
+  ],
+  products: [],
+}
+
 interface Watch {
   /** Every /api call no route of this file foresaw: it was aborted, and it fails the test. */
   aborted: string[]
@@ -232,6 +250,9 @@ async function prepare(page: Page, today: Date): Promise<Watch> {
   )
   await page.route('**/api/net-worth', (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: NET_WORTH_SAMPLE }) : stop(route),
+  )
+  await page.route('**/api/last-imports', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: LAST_IMPORTS_SAMPLE }) : stop(route),
   )
   // The number next to Review and the one next to Transfers (feature 35): nothing.
   await page.route('**/api/movements*', (route) => {

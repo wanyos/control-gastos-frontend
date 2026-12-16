@@ -106,9 +106,10 @@ describe('AppShell', () => {
   )
 
   // Feature 42: the small button of the last imports, right after Import, asking nothing
-  // until it is pressed.
+  // until it is pressed. On a screen that does not read them itself: since feature 46 Net
+  // Worth asks GET /api/last-imports for the date of each account.
   it('puts the last imports button right after the Import button in the topbar', async () => {
-    const { wrapper } = await mountShell('/net-worth')
+    const { wrapper } = await mountShell('/investments')
 
     const actions = wrapper.get('header [data-test="import-button"]').element.closest('header')!
     const buttons = [...actions.querySelectorAll('button')]

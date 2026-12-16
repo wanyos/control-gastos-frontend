@@ -517,6 +517,15 @@ así que el smoke **intercepta `**/api/net-worth` con `page.route`** y responde
 una muestra pequeña y coherente con el contrato. Sigue probando el arranque
 real, no la vista, y no depende de tener el backend en `:3000`.
 
+Desde la feature #46 la home pide además `GET /api/last-imports` al montar, a la vez que
+`GET /api/net-worth`, para la fecha de cada cuenta. Los specs que entran por la home
+(`app-boot`, `expenses-by-category`, `import-dialog`, `investments`, `last-imports`,
+`overview`, `statement` y `transfer-pairs-review`) interceptan también
+`**/api/last-imports` con una muestra inventada; sin esa ruta, la ruta `**/api/**` que cada
+spec registra primero la aborta y se ponen rojos (comprobado: 13 tests en rojo en chromium antes de añadirla).
+`e2e/last-imports.spec.ts` cuenta ahora una petición de la home antes de abrir la ventana
+y una más al abrirla.
+
 `GET /api/investments/gains` lo pide la pantalla `Investments` (`/investments`)
 al montar, no la home. Antes, desde la feature #39, esa pantalla pedía
 `GET /api/investments/deposits` (la #38 lo había puesto en la home y la #39 lo
