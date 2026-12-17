@@ -2,14 +2,14 @@
 
 > **Qué es este archivo.** La lista de términos que el humano ha aprobado para
 > nombrar acciones, mecanismos y conceptos de este proyecto. Los del propio
-> harness (`checks`, `/lessons`…) no van aquí: están en `CLAUDE.md`
+> harness (`checks`, `/harness:lessons`…) no van aquí: están en `reglas-comunes-1.md`
 > §Vocabulario y llegan con cada update.
 >
-> **Si una palabra no está aquí ni en `CLAUDE.md` §Vocabulario, no está
+> **Si una palabra no está aquí ni en `reglas-comunes-1.md` §Vocabulario, no está
 > aprobada** y no se usa: se describe la cosa literalmente (qué archivo, qué
 > hace, cuándo se ejecuta).
 >
-> La regla que obliga a esto está en [`../CLAUDE.md`](../CLAUDE.md) §Vocabulario.
+> La regla que obliga a esto está en `reglas-comunes-1.md` (plugin `harness`) §Vocabulario.
 
 ## Cómo se añade un término
 

@@ -26,7 +26,7 @@ el CONTENIDO de los documentos en texto plano va en español.**
 ### Nombres de archivos y carpetas: en inglés en TODO el repo
 
 No solo en `src/`: también en `docs/`, `progress/`, `specs/` y cualquier
-archivo o carpeta nuevos (p. ej. `docs/summary-template.md`,
+archivo o carpeta nuevos (p. ej. `docs/architecture.md`,
 `progress/summaries/`). Los slugs de feature (`name` en `feature_list.json`)
 también en inglés, porque acaban siendo nombres de archivo
 (`progress/summaries/<feature>.md`). Excepción histórica: la feature #2

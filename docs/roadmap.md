@@ -529,9 +529,9 @@ implementa allí, en su propia sesión. Detalle en
 ## Cómo se mantiene este archivo
 
 1. **Se lee al empezar** la sesión, después de `progress/current.md`
-   ([`AGENTS.md`](../AGENTS.md) §1).
+   (`proceso/AGENTS.md` del plugin `harness`, §1).
 2. **Se actualiza al cerrar** una feature, en el mismo paso en que se vacía
-   `current.md` ([`AGENTS.md`](../AGENTS.md) §5): cambiar el estado de su etapa y
+   `current.md` (`proceso/AGENTS.md` del plugin `harness`, §5): cambiar el estado de su etapa y
    tachar el cabo suelto que haya resuelto. Normalmente son **dos líneas**.
 3. **No crece.** Si una etapa necesita más de cinco líneas, su sitio es el
    `intent` de una feature, no aquí.

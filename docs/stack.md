@@ -732,15 +732,14 @@ mezclar 20 paquetes hace imposible saber cuál fue. El orden que funciona es:
    `pnpm add` paquete a paquete, conservando el tipo de rango que tenía cada uno; con
    `ncu -u --target minor` sale lo mismo.
 3. Cada **major uno a uno**, verificando entre medias.
-4. Cierre: `pnpm build` (lo demás lo cubre ya `./init.sh`, incluido
-   `pnpm type-check` desde el 2026-10-04).
+4. Cierre: `pnpm build` (lo demás lo cubre ya `./init.sh`, incluidos los tipos
+   desde el 2026-10-04).
 
 Desde la higiene del **2026-09-30**, `./init.sh` cubre **lint sin `--fix`**,
 **formato (`prettier --check`)**, la suite unitaria y el e2e smoke en chromium.
-Desde la higiene del **2026-10-04** ejecuta además `pnpm type-check` (vue-tsc,
-que mira los `.vue`), desde `init.local.sh` y solo en la pasada completa: su
-propio paso de tipos (`npx tsc --noEmit --incremental`) no comprueba ningún
-archivo en este proyecto. Lo que sigue **sin** cubrir es `pnpm build`: en una
+Desde la higiene del **2026-10-04** comprueba además los tipos con `vue-tsc`, que
+mira los `.vue`; desde el **2026-12-17** lo hace el paso 4 del plugin `harness`,
+también en `--fast`. Lo que sigue **sin** cubrir es `pnpm build`: en una
 actualización de dependencias hay que lanzarlo a mano. Ver la tabla completa en
 `docs/verification.md` → *Qué comprueba la puerta*.
 
@@ -853,7 +852,8 @@ y `typescript` se queda en `~6.0.3` (la última 6.0.x publicada):
    unitarios y el e2e de chromium): entonces no ejecutaba `vue-tsc` ni el build.
    Ese mismo día, después de la prueba, se añadió a `init.local.sh` un paso que
    ejecuta `pnpm type-check` y pone `./init.sh` en rojo si falla (ver
-   `docs/verification.md` → *`pnpm type-check` dentro de `./init.sh`*). Hasta el
+   `docs/verification.md` → *Comprobación de tipos dentro de `./init.sh`*; desde el
+   2026-12-17 lo hace el paso 4 del plugin `harness`, no `init.local.sh`). Hasta el
    2026-10-28 no se repitió la prueba con TypeScript 7 instalado; el paso sí se
    comprobó entonces con un error de tipos en un `.vue`. `pnpm build` sigue
    sin ejecutarlo `./init.sh`: hay que lanzarlo a mano.
