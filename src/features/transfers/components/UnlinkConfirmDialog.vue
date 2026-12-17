@@ -35,8 +35,8 @@
 </template>
 
 <script setup lang="ts">
-// The question before unlinking: it names the two legs and says which will count
-// again, and Cancel takes the focus. Adapted from the statement's ExcludeConfirmDialog —
+// The question before unlinking: it names the two legs and says which may
+// count again, and Cancel takes the focus. Adapted from the statement's ExcludeConfirmDialog —
 // copied, because no feature imports from another (C5).
 import { computed } from 'vue'
 

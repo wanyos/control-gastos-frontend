@@ -51,6 +51,7 @@ const emit = defineEmits<{ confirm: []; cancel: [] }>()
 const title = computed(() =>
   props.excluded
     ? `Exclude ${countOf(props.count)} from totals?`
-    : `Put ${countOf(props.count)} back in totals?`,
+    : // Not «back in totals»: some may still not count without the mark (loose end 59).
+      `Remove "Not counted" from ${countOf(props.count)}?`,
 )
 </script>

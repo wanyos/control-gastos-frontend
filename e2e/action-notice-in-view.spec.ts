@@ -108,6 +108,7 @@ const movement = (id: number, day: string, index: number, extra: Raw = {}): Raw 
   excludedFromTotals: false,
   deposit: null,
   ownership: null,
+  investmentPurchase: null,
   transferId: null,
   daySequence: 1,
   createdAt: '2026-09-12T18:30:00.000Z',
@@ -888,7 +889,7 @@ test('Transfers keeps the summary and its Undo in view after unlinking the last 
   await page.getByTestId('unlink-continue').click()
 
   await expect(page.getByTestId('transfers-action-summary')).toContainText(
-    'Pair unlinked. Its two movements count in your totals again.',
+    'Pair unlinked. Its two movements may count in your totals again.',
   )
   await expect(pairs).toHaveCount(PAIRS - 1)
   expect(await scrollY(page)).toBeGreaterThan(0)

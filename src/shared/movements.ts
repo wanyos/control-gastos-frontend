@@ -68,6 +68,14 @@ export interface MovementOwnership {
   matchedText: string | null
 }
 
+/**
+ * An investment purchase of MyInvestor (contract, backend feature 71): it never counts.
+ * `certain` is false when it was recognised only by ruling out the bank's fixed concepts.
+ */
+export interface MovementPurchase {
+  certain: boolean
+}
+
 /** The account as it travels embedded in a movement (no `balance`). */
 export interface MovementAccount {
   id: number
@@ -130,6 +138,11 @@ export interface Movement {
    * `GET /api/movements` does, never the PATCHes nor `/api/transfers` (feature 35).
    */
   ownership?: MovementOwnership | null
+  /**
+   * Null = not an investment purchase. Absent = the answer does not carry it: only
+   * `GET /api/movements` and the lists of needs attention do, like the two above.
+   */
+  investmentPurchase?: MovementPurchase | null
 }
 
 export interface Pagination {
@@ -312,11 +325,19 @@ function parseOwnership(v: Validators, raw: unknown, path: string): MovementOwne
   }
 }
 
+function parsePurchase(v: Validators, raw: unknown, path: string): MovementPurchase | null {
+  if (raw === null) {
+    return null
+  }
+  return { certain: v.asFlag(v.asObject(raw, path).certain, `${path}.certain`) }
+}
+
 /**
  * The whole movement is parsed, not only the five painted fields: the F16 needs the rest.
- * `depositField` names the two fields only `GET /api/movements` carries, `deposit` and
- * `ownership`: `required` only there; everywhere else both are left absent (feature 31,
- * design §2; feature 35, design §2).
+ * `depositField` is about the three fields only `GET /api/movements` (and the lists of
+ * needs attention) carry, `deposit`, `ownership` and `investmentPurchase`: `required`
+ * there; everywhere else the three are left absent (feature 31, design §2; feature 35,
+ * design §2).
  */
 export function parseMovement(
   v: Validators,
@@ -375,6 +396,15 @@ export function parseMovement(
     // between your accounts without a word (feature 35, R1).
     if (!('ownership' in movement)) v.reject(`${path}.ownership`, 'null or an ownership object')
     parsed.ownership = parseOwnership(v, movement.ownership, `${path}.ownership`)
+    // And this one: a missing key would paint a purchase as spending that counts.
+    if (!('investmentPurchase' in movement)) {
+      v.reject(`${path}.investmentPurchase`, 'null or a purchase object')
+    }
+    parsed.investmentPurchase = parsePurchase(
+      v,
+      movement.investmentPurchase,
+      `${path}.investmentPurchase`,
+    )
   }
   return parsed
 }

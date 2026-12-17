@@ -41,6 +41,7 @@ const base = {
   deposit: null,
   // Since the backend's feature 62, only in the GET too; null = not own money.
   ownership: null,
+  investmentPurchase: null,
 }
 
 /** A raw movement of the month, as the API sends it. */
@@ -622,6 +623,7 @@ export const asPatchAnswer = (raw: Record<string, unknown>): Record<string, unkn
   const answer = { ...raw }
   delete answer.deposit
   delete answer.ownership
+  delete answer.investmentPurchase
   return answer
 }
 
@@ -710,6 +712,47 @@ export const OWN_MONTH_PAGE = {
   pagination: { page: 1, pageSize: 200, total: 5, totalPages: 1 },
   totals: { income: '0.00', expense: '430.00', net: '-430.00' },
 }
+
+// ─── Investment purchases of MyInvestor (roadmap, loose end 55) ───────────────
+// Invented, shaped like the contract (`movements[].investmentPurchase`, backend feature
+// 71). None of them counts, certain or not, whatever its `ownership`.
+
+/** A purchase: its concept ends in a number of shares. */
+export const PURCHASE_CERTAIN = movement({
+  ...november('20'),
+  id: 80,
+  type: 'expense',
+  accountId: 2,
+  account: MYINVESTOR,
+  amount: '118.65',
+  description: 'ETC INVENTADO METAL @ 3',
+  investmentPurchase: { certain: true },
+})
+
+/** A purchase only because its concept is none of the bank's fixed ones. */
+export const PURCHASE_UNCERTAIN = movement({
+  ...november('19'),
+  id: 81,
+  type: 'expense',
+  accountId: 2,
+  account: MYINVESTOR,
+  amount: '240.30',
+  description: 'FONDO INVENTADO GLOBAL INDX',
+  investmentPurchase: { certain: false },
+})
+
+/** A purchase that also names the bank of one of your accounts: it does not count. */
+export const PURCHASE_DOUBTFUL_OWN = movement({
+  ...november('17'),
+  id: 82,
+  type: 'expense',
+  accountId: 2,
+  account: MYINVESTOR,
+  amount: '95.10',
+  description: 'FONDO BANCO FICTICIO NORTE',
+  ownership: ownershipOf('doubtful', 4, 'Cartera inventada', 'Banco Ficticio Norte'),
+  investmentPurchase: { certain: false },
+})
 
 // ─── Feature 34: where the category came from ─────────────────────────────────
 

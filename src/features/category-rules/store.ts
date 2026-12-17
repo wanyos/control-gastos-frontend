@@ -365,8 +365,8 @@ export const useCategoryRulesStore = defineStore('category-rules', () => {
   /**
    * Creates the rule of a suggestion with the category chosen in its row: its text as
    * it came, untouched (R4). On success the suggestion leaves the list at once and the
-   * list is asked for again (R7). A rejection, or a request that never arrived, leaves
-   * everything as it was and asks for nothing else (R10).
+   * list is asked for again (R7). A rejection leaves everything as it was and asks
+   * for nothing else (R10); any other failure may have saved it, so all is read again.
    */
   async function createFromSuggestion(
     suggestion: SuggestedRule,

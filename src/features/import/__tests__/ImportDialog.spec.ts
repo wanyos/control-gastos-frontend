@@ -279,7 +279,10 @@ describe('ImportDialog', () => {
 
   describe('result (R9, R10)', () => {
     it('shows the summary and the files that need attention', async () => {
-      mockApi({ pending: json(PENDING_TWO), import: json(PARTIAL_REPORT) })
+      mockApi({
+        pending: json(PENDING_TWO),
+        import: json({ ...PARTIAL_REPORT, closing: null }),
+      })
       await mountTopbar()
       await clickImport()
 

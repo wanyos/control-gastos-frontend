@@ -68,16 +68,23 @@ describe('finalPassesLine (R9)', () => {
 })
 
 describe('reviewSentence (R9)', () => {
+  const open = (raw: object) => report({ ...raw, closing: null })
+
+  it('is null when the import closed what it brought (cabo 56)', () => {
+    expect(reviewSentence(report(FULL_REPORT))).toBeNull()
+    expect(reviewSentence(report(CLEAN_REPORT))).toBeNull()
+  })
+
   it('uses the plural', () => {
-    expect(reviewSentence(report(FULL_REPORT))).toBe('39 new movements are waiting for your review')
+    expect(reviewSentence(open(FULL_REPORT))).toBe('39 new movements are waiting for your review')
   })
 
   it('uses the singular', () => {
-    expect(reviewSentence(report(CLEAN_REPORT))).toBe('1 new movement is waiting for your review')
+    expect(reviewSentence(open(CLEAN_REPORT))).toBe('1 new movement is waiting for your review')
   })
 
   it('is null without new movements', () => {
-    expect(reviewSentence(report(ALL_DUPLICATES_REPORT))).toBeNull()
+    expect(reviewSentence(open(ALL_DUPLICATES_REPORT))).toBeNull()
   })
 })
 

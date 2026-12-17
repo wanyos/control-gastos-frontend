@@ -168,7 +168,7 @@ describe('TransfersView', () => {
     ])
     expect(wrapper.get('[data-test="pairs-heading"]').text()).toBe('Linked pairs (3)')
     expect(wrapper.get('[data-test="transfers-action-summary"]').text()).toContain(
-      'Pair unlinked. Its two movements count in your totals again.',
+      'Pair unlinked. Its two movements may count in your totals again.',
     )
 
     await wrapper.get('[data-test="transfers-action-undo"]').trigger('click')
@@ -333,7 +333,7 @@ describe('TransfersView', () => {
       const section = wrapper.get('[data-test="ownership-section"]')
       expect(section.get('h2').text()).toBe('Doubtful: between your accounts?')
       expect(section.get('[data-test="ownership-intro"]').text()).toBe(
-        'Each one only names the bank of one of your accounts. It counts in your totals until you answer.',
+        'Each one only names the bank of one of your accounts. It counts in your totals until you answer, unless it is a deposit movement or a MyInvestor purchase.',
       )
       const rows = section.findAll('[data-test="ownership-row"]')
       expect(rows.map((row) => row.attributes('data-movement-id'))).toEqual(['9101', '9102'])

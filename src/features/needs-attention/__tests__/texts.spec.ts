@@ -200,3 +200,18 @@ describe('needs attention texts', () => {
     expect(lookedAtKey({ id: 13 })).toBe('lookedAt:13')
   })
 })
+
+// Roadmap, loose end 55: a purchase does not count, whatever its `ownership`.
+describe('a doubtful movement of own money that is a purchase (cabo 55)', () => {
+  it('does not say that it counts until you answer', () => {
+    const { lists } = parseNeedsAttention(
+      rawNeedsAttention({
+        ownershipDoubtful: [{ ...DOUBTFUL_OWN, investmentPurchase: { certain: false } }],
+      }),
+    )
+
+    expect(movementNote('ownershipDoubtful', lists.ownershipDoubtful[0]!)).toBe(
+      'Doubtful · names Trade Republic · not counted: MyInvestor purchase',
+    )
+  })
+})

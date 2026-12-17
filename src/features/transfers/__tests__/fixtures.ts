@@ -235,6 +235,7 @@ const doubtfulOwn = (
   status: 'confirmed',
   deposit: null,
   ownership: { status: 'doubtful', ownAccountId: 4, ownAccountName, matchedText },
+  investmentPurchase: null,
 })
 
 /** An expense that only names the bank of one of your accounts. */
@@ -280,6 +281,7 @@ export const answeredMovement = (raw: Raw): Raw => {
   const answer = { ...raw }
   delete answer.deposit
   delete answer.ownership
+  delete answer.investmentPurchase
   return answer
 }
 

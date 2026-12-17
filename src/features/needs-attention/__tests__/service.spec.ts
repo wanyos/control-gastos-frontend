@@ -66,8 +66,8 @@ describe('needs attention service', () => {
       deposit: null,
       ownership: { status: 'doubtful', matchedText: 'Trade Republic' },
     })
-    // Not read: being in this list already says what matters.
-    expect(lists.uncertainPurchases[0]).not.toHaveProperty('investmentPurchase')
+    // Read since the loose end 55: a doubtful purchase of own money does not count.
+    expect(lists.uncertainPurchases[0]).toHaveProperty('investmentPurchase', { certain: false })
     expect(lists.uncertainPurchases[0]).toMatchObject({ id: 207, ownership: null, deposit: null })
     expect(lists.doubtfulDeposits).toEqual([])
 
@@ -242,6 +242,7 @@ describe('needs attention service', () => {
       id: 5168,
       description: 'FONDO INVENTADO EMERGENTES',
       ownership: null,
+      investmentPurchase: { certain: false },
       deposit: null,
     })
     expect(read.lists.uncertainPurchases[0]?.item).not.toHaveProperty('check')

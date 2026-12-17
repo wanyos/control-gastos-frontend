@@ -129,6 +129,7 @@ const rawMovement = (id: number, deposit?: unknown): Record<string, unknown> => 
   if (deposit !== undefined) {
     raw.deposit = deposit
     raw.ownership = null
+    raw.investmentPurchase = null
   }
   return raw
 }
@@ -319,5 +320,39 @@ describe('ownership: money between your accounts (feature 35, R1)', () => {
     )
     const plain = buildMovementsQuery({ from: '2026-07-01', to: '2026-07-31', page: 1 })
     expect(plain).not.toContain('ownership')
+  })
+})
+
+// Roadmap, loose end 55: the contract's `investmentPurchase` (backend feature 71).
+describe('investmentPurchase: the purchases of MyInvestor (cabo 55)', () => {
+  const withPurchase = (purchase?: unknown): Record<string, unknown> => {
+    const raw = rawMovement(1, null)
+    if (purchase === undefined) delete raw.investmentPurchase
+    else raw.investmentPurchase = purchase
+    return raw
+  }
+
+  it('reads it in every movement of the list and rejects a missing or broken one', () => {
+    const page = parseMovementPage(
+      pageOf(withPurchase(null), withPurchase({ certain: true }), withPurchase({ certain: false })),
+    )
+    expect(page.movements.map((movement) => movement.investmentPurchase)).toEqual([
+      null,
+      { certain: true },
+      { certain: false },
+    ])
+
+    expect(() => parseMovementPage(pageOf(withPurchase()))).toThrow(
+      'GET /api/movements: movements[0].investmentPurchase',
+    )
+    expect(() => parseMovementPage(pageOf(withPurchase({ certain: 'yes' })))).toThrow(
+      'movements[0].investmentPurchase.certain',
+    )
+  })
+
+  it('is not asked of the answers that do not carry it', () => {
+    expect('investmentPurchase' in parseUpdatedMovement(rawMovement(7))).toBe(false)
+    const bulk = parseBulkResult({ updated: 1, movements: [rawMovement(8)] })
+    expect('investmentPurchase' in (bulk.movements[0] ?? {})).toBe(false)
   })
 })

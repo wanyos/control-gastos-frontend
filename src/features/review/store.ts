@@ -244,15 +244,31 @@ export const useReviewStore = defineStore('review', () => {
    * blanking what is on screen: `pagination` and `totals` are the backend's, never a
    * sum made here (R10). Returns the failure, or null when it worked or when a newer
    * request took over.
+   *
+   * It takes over from a load still in flight, and asks for the filters and page of that
+   * load, so it also has to end it: leaving `isLoading` on kept the list in «Loading…»
+   * for good (roadmap, loose end 57). A rejected page past the end is the exception:
+   * `refreshAfterAction` asks for page 1 right away, and that one ends it.
    */
   async function refreshQuietly(client?: HttpClient): Promise<AppError | null> {
     const run = ++loadRun
     try {
       const loaded = await getMovements(toQuery(filters.value, page.value), client)
-      if (run === loadRun) adoptPage(loaded)
+      if (run === loadRun) {
+        adoptPage(loaded)
+        error.value = null
+        isLoading.value = false
+      }
       return null
     } catch (rejection) {
-      return run === loadRun ? toAppError(rejection) : null
+      if (run !== loadRun) return null
+      const failure = toAppError(rejection)
+      if (isLoading.value && !(page.value > 1 && isRejectedRequest(failure))) {
+        result.value = null
+        error.value = failure
+        isLoading.value = false
+      }
+      return failure
     }
   }
 

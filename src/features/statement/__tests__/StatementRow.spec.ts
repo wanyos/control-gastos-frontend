@@ -23,6 +23,9 @@ import {
   OWN_ANSWERED_NOT_MINE,
   OWN_BY_NAME,
   OWN_DEPOSIT_OPENING,
+  PURCHASE_CERTAIN,
+  PURCHASE_DOUBTFUL_OWN,
+  PURCHASE_UNCERTAIN,
   OWN_DOUBTFUL,
   TRANSFER,
   excluded,
@@ -678,5 +681,43 @@ describe('StatementRow: money between your accounts (feature 35)', () => {
     expect(notMine.get(AMOUNT).classes()).toContain('text-ink-strong')
     expect(notMine.get(AMOUNT).classes()).not.toContain('line-through')
     expect(notMine.html()).toBe(mountRead({ ...OWN_ANSWERED_NOT_MINE, ownership: null }).html())
+  })
+})
+
+// Roadmap, loose end 55: an investment purchase does not count, certain or not.
+describe('StatementRow: the investment purchases of MyInvestor (cabo 55)', () => {
+  const reads = createValidators('GET /api/movements')
+  const mountRead = (raw: Record<string, unknown>) =>
+    mount(StatementRow, { props: { movement: parseMovement(reads, raw, 'movement', 'required') } })
+  const AMOUNT = '[data-test="statement-row-amount"]'
+  const PURCHASE = '[data-test="statement-row-purchase"]'
+
+  it.each([
+    ['certain', PURCHASE_CERTAIN, '-118.65'],
+    ['not certain', PURCHASE_UNCERTAIN, '-240.30'],
+    ['also doubtful as own money', PURCHASE_DOUBTFUL_OWN, '-95.10'],
+  ])('crosses out a purchase (%s) and says what it is', (_label, raw, amount) => {
+    const row = mountRead(raw)
+
+    expect(row.text()).not.toContain('counts until you answer')
+    expect(row.get(AMOUNT).text()).toBe(formatMoney(amount))
+    expect(row.get(AMOUNT).classes()).toContain('line-through')
+    expect(row.get(AMOUNT).classes()).toContain('text-ink-faint')
+    expect(row.get('[data-test="statement-row-description"]').classes()).toContain('text-ink-muted')
+    const label = row.get(PURCHASE)
+    expect(label.text()).toBe('MyInvestor purchase')
+    expect(label.attributes('aria-label')).toBe(
+      "MyInvestor purchase: not counted in this month's figures",
+    )
+    expect(label.element.parentElement).toBe(
+      row.get('[data-test="statement-row-account"]').element.parentElement,
+    )
+  })
+
+  it('a deposit movement goes by its own rule', () => {
+    const row = mountRead({ ...OWN_DEPOSIT_OPENING, investmentPurchase: { certain: false } })
+
+    expect(row.find(PURCHASE).exists()).toBe(false)
+    expect(row.get('[data-test="statement-row-deposit"]').text()).toBe('Deposit opening')
   })
 })

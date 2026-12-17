@@ -603,7 +603,6 @@ describe('useCategoryRulesStore (R4 … R13)', () => {
           'Nothing was saved: that category or rule no longer exists.',
         ],
         [httpError(409, CONFLICT_BODY), 'Nothing was saved: another rule already uses that text.'],
-        [networkError(), "Couldn't reach the server. Nothing was saved."],
       ] as const
 
       for (const [failure, sentence] of cases) {
@@ -703,10 +702,12 @@ describe('useCategoryRulesStore (R4 … R13)', () => {
       // An answer that could not be read, too. (The 500 reloaded the list: rule 8 is in 6 again.)
       await change(4)
       expect(store.applyRun).toBe(4)
-      // A rejection and a request that never arrived wrote nothing: nobody asks again.
-      await create()
+      // Nor a network failure: the request may have arrived and only its answer be lost.
       await change(4)
-      expect(store.applyRun).toBe(4)
+      expect(store.applyRun).toBe(5)
+      // A rejection wrote nothing: nobody asks again.
+      await create()
+      expect(store.applyRun).toBe(5)
     })
 
     it('changing deleting or applying rules asks for the suggestions again', async () => {
@@ -795,6 +796,76 @@ describe('useCategoryRulesStore (R4 … R13)', () => {
       expect(store.lastApply?.result.categorized).toBe(2)
       // Only a create leaves the line of the created rule.
       expect(store.lastCreated).toBeNull()
+    })
+  })
+
+  // Roadmap, loose end 58: the request arrived and only its answer was lost. The fake
+  // writes and then cuts, so the list read again is the one that tells the truth.
+  describe('a network failure when writing a rule (cabo 58)', () => {
+    const LOST = "Couldn't reach the server. Reloading, to be sure of what was written."
+    const cutting = async (write: string, after: unknown) => {
+      let written = false
+      const api = fakeClient({
+        [`GET ${RULES_PATH}`]: () => Promise.resolve(written ? after : THREE_RULES),
+        [`GET ${SUGGESTIONS_PATH}`]: answer(SUGGESTIONS),
+        [write]: () => {
+          written = true
+          return Promise.reject(networkError())
+        },
+      })
+      const store = useCategoryRulesStore()
+      await store.load(api.client)
+      await store.loadSuggestions(api.client)
+      return { api, store }
+    }
+    const FOUR = [...THREE_RULES, rule(31, 'academia ficticia norte', SUPERMARKET)]
+
+    it('creating: reads the rules again and tells Review and Movements', async () => {
+      const { api, store } = await cutting(`POST ${RULES_PATH}`, FOUR)
+
+      const closed = await store.create(
+        { matchText: 'academia ficticia norte', categoryId: 4 },
+        api.client,
+      )
+
+      expect(closed).toBe(false)
+      expect(store.saveMessage).toBe(LOST)
+      expect(store.rules?.map((one) => one.id)).toEqual([7, 8, 9, 31])
+      expect(store.applyRun).toBe(1)
+    })
+
+    it('creating from a suggestion: the same, and the suggestions too', async () => {
+      const { api, store } = await cutting(`POST ${RULES_PATH}`, FOUR)
+      const suggestion = store.suggestions?.[0]
+      if (!suggestion) throw new Error('no suggestion')
+
+      await store.createFromSuggestion(suggestion, 4, api.client)
+
+      expect(store.suggestionFailure?.message).toBe(LOST)
+      expect(store.rules?.map((one) => one.id)).toEqual([7, 8, 9, 31])
+      expect(api.count(SUGGESTIONS_PATH)).toBe(2)
+      expect(store.applyRun).toBe(1)
+    })
+
+    it('changing: reads the rules again and tells Review and Movements', async () => {
+      const { api, store } = await cutting(`PATCH ${RULES_PATH}/8`, [
+        rule(8, 'iberdrola', SUPERMARKET),
+      ])
+
+      await store.update(8, { matchText: 'iberdrola', categoryId: 4 }, api.client)
+
+      expect(store.saveMessage).toBe(LOST)
+      expect(store.rules?.map((one) => one.id)).toEqual([8])
+      expect(store.applyRun).toBe(1)
+    })
+
+    it('deleting: reads the rules again', async () => {
+      const { api, store } = await cutting(`DELETE ${RULES_PATH}/9`, THREE_RULES.slice(0, 2))
+
+      await store.remove(9, api.client)
+
+      expect(store.deleteMessage).toBe(LOST)
+      expect(store.rules?.map((one) => one.id)).toEqual([7, 8])
     })
   })
 })

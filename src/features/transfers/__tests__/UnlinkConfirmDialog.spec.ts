@@ -32,7 +32,7 @@ describe('UnlinkConfirmDialog (R5)', () => {
       flat(`Money in · ${formatDate('2025-06-27')} · Openbank ···3954 · ${formatMoney('100.00')}`),
     ])
     expect(textOf('[data-test="unlink-confirm-consequence"]')).toEqual([
-      'Both movements will count in your totals again.',
+      'Both movements may count in your totals again.',
     ])
     expect(textOf('[data-test="unlink-confirm-memory"]')).toEqual([
       "The next import won't pair these two again.",
@@ -45,7 +45,7 @@ describe('UnlinkConfirmDialog (R5)', () => {
     const wrapper = dialogOf(marked(FINE_100, false, true))
 
     expect(textOf('[data-test="unlink-confirm-consequence"]')).toEqual([
-      'The money out leg will count in your totals again. The money in leg stays out because you marked it as not counted.',
+      'The money out leg may count in your totals again. The money in leg stays out because you marked it as not counted.',
     ])
 
     wrapper.unmount()

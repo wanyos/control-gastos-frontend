@@ -10,6 +10,9 @@
 import { API_NETWORK, ApiError, ValidationError } from '@/shared/errors'
 import type { AppError } from '@/shared/errors'
 
+import { isBetweenOwnAccounts } from '@/shared/ownership'
+import { isInvestmentPurchase } from '@/shared/purchases'
+
 import type { StatementFilters } from './filters'
 import type { Category, Movement } from './types'
 
@@ -67,9 +70,31 @@ export const STATEMENT_BULK_THRESHOLD = 20
 export const countOf = (count: number): string =>
   `${count} ${count === 1 ? 'movement' : 'movements'}`
 
-/** What the notice says an exclusion did, e.g. `3 movements excluded from totals` (R14). */
-export function exclusionSummary(count: number, excluded: boolean): string {
-  return `${countOf(count)} ${excluded ? 'excluded from totals' : 'back in totals'}`
+/**
+ * Whether a movement WITHOUT the mark still adds nothing to the figures, in the order the
+ * contract applies its rules: a deposit movement by its own, then an investment purchase,
+ * money between your accounts, a paired transfer and a neutral one.
+ */
+export function staysOutUnmarked(movement: Movement): boolean {
+  if (movement.deposit != null) return movement.deposit.countedAmount === '0.00'
+  return (
+    isInvestmentPurchase(movement) ||
+    isBetweenOwnAccounts(movement) ||
+    movement.transferId !== null ||
+    movement.type === 'neutral'
+  )
+}
+
+/**
+ * What the notice says an exclusion did, e.g. `3 movements excluded from totals` (R14).
+ * Taking the mark off does not always bring the money back: `stillOut` says how many of
+ * them still do not count (roadmap, loose end 59).
+ */
+export function exclusionSummary(count: number, excluded: boolean, stillOut = 0): string {
+  if (excluded) return `${countOf(count)} excluded from totals`
+  if (stillOut === 0) return `${countOf(count)} back in totals`
+  if (stillOut >= count) return `Mark removed: ${countOf(count)} still not in totals`
+  return `${countOf(count - stillOut)} back in totals, ${stillOut} still not in totals`
 }
 
 /** Everything selected is already the way it was asked to be, so nothing is sent (R3). */

@@ -123,6 +123,7 @@ describe('parseMovementPage (R3, R4, R9)', () => {
       deposit: null,
       // Since feature 35: the other one.
       ownership: null,
+      investmentPurchase: null,
     })
   })
 

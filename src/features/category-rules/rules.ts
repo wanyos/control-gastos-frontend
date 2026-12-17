@@ -242,12 +242,15 @@ export function proposeMatchText(description: string): string {
 }
 
 const RELOADING_RULES = 'Reloading the rules to show what really happened.'
+/** The same sentence as a failed write on a movement. */
+const UNREACHABLE = "Couldn't reach the server. Reloading, to be sure of what was written."
 
 /**
  * The English sentence for a failed save, creating or changing. The backend's own
- * `message` is never painted: it comes in Spanish and names database ids. A 409, a
- * 400 and a network failure are the cases where nothing was written for sure; the
- * rest may have gone through, so the list is reloaded instead of claiming otherwise.
+ * `message` is never painted: it comes in Spanish and names database ids. A 400, a 404
+ * and a 409 are the cases where nothing was written for sure; the rest may have gone
+ * through — after a network failure too: maybe only the answer was lost — so the list is
+ * reloaded instead of claiming otherwise (roadmap, loose end 58).
  */
 export function ruleErrorMessage(error: AppError): string {
   if (error instanceof ApiError && error.status === 409) {
@@ -260,7 +263,7 @@ export function ruleErrorMessage(error: AppError): string {
     return 'Nothing was saved: that category or rule no longer exists.'
   }
   if (error.code === API_NETWORK) {
-    return "Couldn't reach the server. Nothing was saved."
+    return UNREACHABLE
   }
   if (error instanceof ValidationError) {
     return `The server answered, but the reply couldn't be read. ${RELOADING_RULES}`
@@ -282,26 +285,25 @@ export function deleteErrorMessage(error: AppError): string {
   if (error instanceof ApiError && error.status === 404) {
     return 'That rule no longer exists.'
   }
-  if (error.code === API_NETWORK || (error instanceof ApiError && error.status === 400)) {
+  if (error instanceof ApiError && error.status === 400) {
     return "Couldn't delete the rule. Nothing changed."
   }
+  if (error.code === API_NETWORK) return UNREACHABLE
   return `Something went wrong. ${RELOADING_RULES}`
 }
 
 /**
  * True when the contract guarantees nothing was written: the backend rejected the rule
- * (400, 404, 409) or the request never reached it. Anything else may have saved the
- * rule and moved movements (feature 33, R10, R14, R15).
+ * (400, 404, 409). Anything else, a network failure included, may have saved the rule and
+ * moved movements (feature 33, R10, R14, R15; roadmap, loose end 58).
  */
 export function wroteNothing(error: AppError): boolean {
-  if (error instanceof ApiError && [400, 404, 409].includes(error.status ?? 0)) return true
-  return error.code === API_NETWORK
+  return error instanceof ApiError && [400, 404, 409].includes(error.status ?? 0)
 }
 
 /** True when the failure leaves the list possibly lying: it must be asked for again (R6). */
 export function needsRulesReload(error: AppError): boolean {
-  if (error instanceof ApiError && (error.status === 409 || error.status === 400)) return false
-  return error.code !== API_NETWORK
+  return !(error instanceof ApiError && (error.status === 409 || error.status === 400))
 }
 
 const MAY_BE_CATEGORIZED = 'The review queue has been reloaded.'

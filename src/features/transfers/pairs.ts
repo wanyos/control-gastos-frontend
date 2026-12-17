@@ -6,6 +6,7 @@ import { API_NETWORK, ApiError } from '@/shared/errors'
 import type { AppError } from '@/shared/errors'
 
 import type { Movement } from '@/shared/movements'
+import { PURCHASE_LABEL, isInvestmentPurchase } from '@/shared/purchases'
 
 import type { AmbiguousGroup, Gesture, LinkChoice, TransferPair } from './types'
 
@@ -35,17 +36,44 @@ export const DOUBTFUL_LOAD_ERROR = "Couldn't load the doubtful transfers."
 
 export const OWNERSHIP_HEADING = 'Doubtful: between your accounts?'
 export const OWNERSHIP_INTRO =
-  'Each one only names the bank of one of your accounts. It counts in your totals until you answer.'
+  'Each one only names the bank of one of your accounts. It counts in your totals until you answer, unless it is a deposit movement or a MyInvestor purchase.'
 export const NO_DOUBTFUL_OWNERSHIP_SENTENCE =
   'No doubtful movements. When a movement only names the bank of one of your accounts, it shows up here so you can say whether it is yours.'
 export const OWNERSHIP_LOADING = 'Loading the doubtful movements…'
 export const OWNERSHIP_LOAD_ERROR = "Couldn't load the doubtful movements."
-export const MINE_NOTICE = 'Marked as yours. It no longer counts in your totals.'
-export const NOT_MINE_NOTICE = 'Marked as not yours. It counts in your totals.'
 export const ANSWER_UNDONE_NOTICE = 'Answer undone.'
 
-/** Why a movement is doubtful: which text matched, and of which of your accounts. */
+/**
+ * What the notice says after an answer. Only a movement that counted until now is said to
+ * stop counting, or to count: a purchase never does, and a deposit movement goes by its
+ * own rule, whatever the answer (contract; roadmap, loose end 55).
+ */
+export function answeredNotice(
+  movement: Movement | undefined,
+  decision: 'mine' | 'not_mine',
+): string {
+  const marked = decision === 'mine' ? 'Marked as yours.' : 'Marked as not yours.'
+  if (!movement || movement.deposit != null || movement.type === 'neutral') return marked
+  if (isInvestmentPurchase(movement)) {
+    return decision === 'mine'
+      ? `${marked} It does not count in your totals.`
+      : `${marked} It does not count in your totals: it is a ${PURCHASE_LABEL}.`
+  }
+  return decision === 'mine'
+    ? `${marked} It no longer counts in your totals.`
+    : `${marked} It counts in your totals.`
+}
+
+/**
+ * Why a movement is doubtful: which text matched, and of which of your accounts. A
+ * purchase says it is one, because then it does not count while it waits.
+ */
 export function ownershipReason(movement: Movement): string {
+  const reason = matchedReason(movement)
+  return isInvestmentPurchase(movement) ? `${reason} · ${PURCHASE_LABEL}` : reason
+}
+
+function matchedReason(movement: Movement): string {
   const matched = movement.ownership?.matchedText ?? null
   const account = movement.ownership?.ownAccountName ?? null
   if (matched === null) return 'Names the bank of one of your accounts'
@@ -98,7 +126,9 @@ export function linkProblem(
 
 /**
  * What the notice says once a pair is unlinked. It reads the same marks as the dialog
- * (`unlinkConsequence`), so the two can never contradict each other (R6).
+ * (`unlinkConsequence`), so the two can never contradict each other (R6). `may`, because
+ * `GET /api/transfers` does not say whether a leg is money of yours, a purchase or a
+ * deposit movement, which do not count without the pair either (roadmap, loose end 59).
  */
 export function unlinkedNotice(pair: TransferPair): string {
   const marked = [pair.expense, pair.income].filter((leg) => leg.excludedFromTotals).length
@@ -106,12 +136,15 @@ export function unlinkedNotice(pair: TransferPair): string {
     return 'Pair unlinked. Neither counts in your totals: you marked both as not counted.'
   }
   if (marked === 1) {
-    return 'Pair unlinked. One movement counts in your totals again; the other stays out because you marked it as not counted.'
+    return 'Pair unlinked. One movement may count in your totals again; the other stays out because you marked it as not counted.'
   }
-  return 'Pair unlinked. Its two movements count in your totals again.'
+  return 'Pair unlinked. Its two movements may count in your totals again.'
 }
 
-/** What unlinking does to the totals: a leg marked as not counted stays out (contract). */
+/**
+ * What unlinking does to the totals: a leg marked as not counted stays out (contract);
+ * about the other one nothing is promised, as in `unlinkedNotice`.
+ */
 export function unlinkConsequence(pair: TransferPair): string {
   const outMarked = pair.expense.excludedFromTotals
   const inMarked = pair.income.excludedFromTotals
@@ -119,12 +152,12 @@ export function unlinkConsequence(pair: TransferPair): string {
     return 'Neither will count in your totals: you marked both as not counted.'
   }
   if (outMarked) {
-    return 'The money in leg will count in your totals again. The money out leg stays out because you marked it as not counted.'
+    return 'The money in leg may count in your totals again. The money out leg stays out because you marked it as not counted.'
   }
   if (inMarked) {
-    return 'The money out leg will count in your totals again. The money in leg stays out because you marked it as not counted.'
+    return 'The money out leg may count in your totals again. The money in leg stays out because you marked it as not counted.'
   }
-  return 'Both movements will count in your totals again.'
+  return 'Both movements may count in your totals again.'
 }
 
 /** The English sentence of a failed write; `gesture` only tells a DELETE from a POST. */

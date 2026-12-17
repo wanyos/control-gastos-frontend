@@ -50,6 +50,7 @@ const movement = (id: number, description: string, extra: Record<string, unknown
   excludedFromTotals: false,
   deposit: null,
   ownership: null,
+  investmentPurchase: null,
   transferId: null,
   daySequence: 1,
   createdAt: '2026-08-06T18:30:00.000Z',

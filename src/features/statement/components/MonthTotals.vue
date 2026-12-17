@@ -89,18 +89,19 @@ import { movementCountLine } from '../months'
 import type { Pagination, Totals } from '../types'
 
 /**
- * The one sentence always in sight (feature 29, R8). It names the two labels the user
+ * The one sentence always in sight (feature 29, R8). It names the labels the user
  * reads in the list, and carries NO figure of any kind: a number written by hand is
  * what made the F19's note expire. Since feature 31 it also says how a deposit counts.
  */
 const FIGURES_LINE =
-  'These figures leave out the movements labelled "Transfer" or "Not counted", and count a deposit only by its interest.'
+  'These figures leave out the movements labelled "Transfer", "Not counted" or "MyInvestor purchase", and count a deposit only by its interest.'
 
 const MORE_SUMMARY = 'More about what counts'
 
 /**
  * The folded rest, in this order and word for word (feature 29, R10). No digit either.
- * The sixth sentence, about deposits, came with feature 31 (R10).
+ * The sixth sentence, about deposits, came with feature 31 (R10); the seventh, about the
+ * investment purchases, with the loose end 55 of the roadmap.
  */
 const MORE_LINES = [
   'They stay in the list, with the amount crossed out. Tick "Hide what does not count" to take them off the list.',
@@ -109,6 +110,7 @@ const MORE_LINES = [
   'If only one of the two movements of a transfer was imported, it still counts until you mark it as "Not counted".',
   'The app can pair two movements that are not a transfer. Unlink them in "Transfers".',
   'Opening or cancelling a deposit is not counted. When one matures, only its interest counts. A doubtful one counts nothing until the app knows how much was put in.',
+  '"MyInvestor purchase" is put by the app on the money you invest from MyInvestor. It does not count, even without "Not counted".',
 ] as const
 
 /**

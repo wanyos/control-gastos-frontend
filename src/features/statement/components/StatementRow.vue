@@ -41,6 +41,17 @@
         >
           {{ depositText }}
         </span>
+        <!-- An investment purchase says what it is and nothing of `ownership`: it never
+             counts, whatever you answer (roadmap, loose end 55). -->
+        <span
+          v-if="isPurchase"
+          class="font-semibold"
+          :title="PURCHASE_HINT"
+          :aria-label="PURCHASE_HINT"
+          data-test="statement-row-purchase"
+        >
+          {{ PURCHASE_LABEL }}
+        </span>
         <!-- Feature 35: money between your accounts in grey, a doubtful one in amber. A
              deposit movement says nothing of it: its own rule decides what it counts. -->
         <span
@@ -169,6 +180,7 @@ import {
   isDoubtfulOwnership,
   ownershipLine,
 } from '@/shared/ownership'
+import { PURCHASE_HINT, PURCHASE_LABEL, isInvestmentPurchase } from '@/shared/purchases'
 
 import RowCategoryEditor from './RowCategoryEditor.vue'
 import type { Category, Movement } from '../types'
@@ -214,20 +226,22 @@ const isDoubtful = computed(() => props.movement.deposit?.ambiguous === true)
 const depositText = computed(() => depositLine(props.movement))
 const counted = computed(() => countedLine(props.movement))
 const closingText = computed(() => closingSourceLine(props.movement))
-const ownershipText = computed(() => ownershipLine(props.movement))
+const isPurchase = computed(() => isInvestmentPurchase(props.movement))
+const ownershipText = computed(() => (isPurchase.value ? null : ownershipLine(props.movement)))
 /** A doubtful one still counts: amber words, and its amount as always (feature 35, R15). */
 const isDoubtfulOwn = computed(() => isDoubtfulOwnership(props.movement))
 
 /**
- * Left out of the month's figures: marked by the user, one of a paired transfer, or
- * money between your accounts (feature 35, R14); a deposit movement only when it counts
- * nothing (feature 31, R3, R7).
+ * Left out of the month's figures: marked by the user, one of a paired transfer, an
+ * investment purchase, or money between your accounts (feature 35, R14); a deposit
+ * movement only when it counts nothing (feature 31, R3, R7).
  */
 const isLeftOut = computed(() =>
   isDeposit.value
     ? depositCountsNothing(props.movement)
     : props.movement.excludedFromTotals ||
       props.movement.transferId !== null ||
+      isPurchase.value ||
       isBetweenOwnAccounts(props.movement),
 )
 

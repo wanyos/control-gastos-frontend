@@ -131,9 +131,8 @@ function parseGap(v: Validators, raw: unknown, path: string): MissingDataPeriod 
 }
 
 /**
- * The seven lists of `body`, all required. Movements are read whole, with `deposit` and
- * `ownership` required (`investmentPurchase` is not read: being in `uncertainPurchases`
- * already says what matters). `path` prefixes every failing field ('' for none).
+ * The seven lists of `body`, all required. Movements are read whole, with `deposit`,
+ * `ownership` and `investmentPurchase` required, as in `GET /api/movements`. `path` prefixes every failing field ('' for none).
  */
 export function parseNeedsAttentionLists(
   v: Validators,

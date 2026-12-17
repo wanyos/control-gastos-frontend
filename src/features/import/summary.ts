@@ -51,9 +51,13 @@ export function finalPassesLine(report: ImportReport): string | null {
   return parts.length > 0 ? parts.join(' · ') : null
 }
 
+/**
+ * Only when the closing of the import wrote nothing (`closing: null`): otherwise it has
+ * just confirmed everything pending and nothing waits (roadmap, loose end 56).
+ */
 export function reviewSentence(report: ImportReport): string | null {
   const count = report.importedCount
-  if (count === 0) return null
+  if (count === 0 || report.closing !== null) return null
   return count === 1
     ? '1 new movement is waiting for your review'
     : `${count} new movements are waiting for your review`

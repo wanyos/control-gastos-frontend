@@ -95,18 +95,18 @@ describe('linkProblem (R10, R11)', () => {
 })
 
 describe('unlinkConsequence (R5)', () => {
-  it('says both count again when neither leg is marked', () => {
+  it('promises nothing when neither leg is marked (cabo 59)', () => {
     expect(unlinkConsequence(pairOf(FINE_100))).toBe(
-      'Both movements will count in your totals again.',
+      'Both movements may count in your totals again.',
     )
   })
 
   it('says which leg stays out when one is marked as not counted', () => {
     expect(unlinkConsequence(pairOf(marked(FINE_100, true, false)))).toBe(
-      'The money in leg will count in your totals again. The money out leg stays out because you marked it as not counted.',
+      'The money in leg may count in your totals again. The money out leg stays out because you marked it as not counted.',
     )
     expect(unlinkConsequence(pairOf(marked(FINE_100, false, true)))).toBe(
-      'The money out leg will count in your totals again. The money in leg stays out because you marked it as not counted.',
+      'The money out leg may count in your totals again. The money in leg stays out because you marked it as not counted.',
     )
   })
 
@@ -118,15 +118,15 @@ describe('unlinkConsequence (R5)', () => {
 })
 
 describe('unlinkedNotice (R6)', () => {
-  it('says both count again when neither leg is marked', () => {
+  it('promises nothing when neither leg is marked (cabo 59)', () => {
     expect(unlinkedNotice(pairOf(FINE_100))).toBe(
-      'Pair unlinked. Its two movements count in your totals again.',
+      'Pair unlinked. Its two movements may count in your totals again.',
     )
   })
 
   it('says one stays out when one leg is marked, whichever it is', () => {
     const one =
-      'Pair unlinked. One movement counts in your totals again; the other stays out because you marked it as not counted.'
+      'Pair unlinked. One movement may count in your totals again; the other stays out because you marked it as not counted.'
 
     expect(unlinkedNotice(pairOf(marked(FINE_100, true, false)))).toBe(one)
     expect(unlinkedNotice(pairOf(marked(FINE_100, false, true)))).toBe(one)

@@ -1053,3 +1053,95 @@ describe('closing everything still pending (2026-10-16)', () => {
     expect(store.isActing).toBe(false)
   })
 })
+
+// Roadmap, loose end 57: another page while something is being written.
+describe('another page or filter while an action is in flight (cabo 57)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  /** Page 1 on screen and a `Confirm` in flight; every later read of the list waits. */
+  const confirming = async () => {
+    const patch = deferred()
+    const reads: { page: string | null; answer: (one: Response | Error) => void }[] = []
+    let held = false
+    mockApi({
+      movements: (query) => {
+        if (query.get('pageSize') === '1') return json(COUNT_PAGE)()
+        if (!held) return json(PAGE_OF_THREE)()
+        return new Promise<Response>((resolve, reject) => {
+          reads.push({
+            page: query.get('page'),
+            answer: (one) => (one instanceof Error ? reject(one) : resolve(one)),
+          })
+        })
+      },
+      patch: patch.answer,
+    })
+    const store = useReviewStore()
+    await store.load()
+    held = true
+    const action = store.confirmOne(10)
+    const answerAction = async () => {
+      patch.resolve(jsonResponse(asPatchAnswer(changed(EXPENSE, { status: 'confirmed' }))))
+      await flushPromises()
+    }
+    return { store, reads, action, answerAction }
+  }
+
+  type Store = ReturnType<typeof useReviewStore>
+
+  it.each([
+    ['Next', (store: Store) => store.goToPage(2), 2],
+    ['a filter', (store: Store) => store.apply(filters({ q: 'luz' })), 1],
+  ])('%s ends up on screen, not loading forever', async (_label, move, page) => {
+    const { store, reads, action, answerAction } = await confirming()
+
+    const moving = move(store)
+    await answerAction()
+    for (const read of reads) read.answer(jsonResponse(PAGE_TWO))
+    await Promise.all([moving, action])
+
+    expect(store.isLoading).toBe(false)
+    expect(store.error).toBeNull()
+    expect(store.page).toBe(page)
+    expect(store.result?.movements).toHaveLength(32)
+  })
+
+  it('when the read after the action fails it says so, instead of loading forever', async () => {
+    const { store, reads, action, answerAction } = await confirming()
+
+    const moving = store.goToPage(2)
+    await answerAction()
+    for (const read of reads) read.answer(new TypeError('Failed to fetch'))
+    await Promise.all([moving, action])
+
+    expect(store.isLoading).toBe(false)
+    expect(store.error?.code).toBe(API_NETWORK)
+    expect(store.result).toBeNull()
+  })
+
+  it('a page that no longer exists after the action falls back to the first one', async () => {
+    const { store, reads, action, answerAction } = await confirming()
+
+    const moving = store.goToPage(2)
+    await answerAction()
+    for (const read of reads.splice(0)) {
+      read.answer(jsonResponse(VALIDATION_ERROR_BODY, { status: 400 }))
+    }
+    await flushPromises()
+    expect(reads.map((read) => read.page)).toEqual(['1'])
+    for (const read of reads) read.answer(jsonResponse(PAGE_OF_THREE))
+    await Promise.all([moving, action])
+
+    expect(store.isLoading).toBe(false)
+    expect(store.error).toBeNull()
+    expect(store.page).toBe(1)
+    expect(store.result?.movements.map((row) => row.id)).toEqual([10, 11, 12])
+    expect(store.notice).toBe(OUT_OF_RANGE_NOTICE)
+  })
+})

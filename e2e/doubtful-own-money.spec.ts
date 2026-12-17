@@ -69,6 +69,7 @@ const doubtful = (
     ownAccountName: 'Cartera inventada',
     matchedText: 'Banco Ficticio Norte',
   },
+  investmentPurchase: null,
 })
 
 const OUT_ID = 9101

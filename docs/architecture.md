@@ -191,6 +191,10 @@ src/
                           # desde la #35 quita y cuenta también lo de entre tus cuentas
                           # (`isBetweenOwnAccounts` de shared/ownership.ts), y tras un PATCH
                           # vuelve a poner en la línea el `ownership` de la última lectura;
+                          # desde el 2026-12-17 hace lo mismo con las compras de inversión
+                          # (`isInvestmentPurchase` de shared/purchases.ts), y `lastRead`
+                          # guarda cada movimiento leído, para deshacer y contar también lo
+                          # que ya no está en la lista;
                           # observa `changedRun` de `categorize-similar` y vuelve a pedir el
                           # mes sin quitarlo de la pantalla (#45)
       months.ts           # todo lo puro del mes: rango, salto, URL, agrupación por día y textos
@@ -383,13 +387,18 @@ src/
                           # `Set when the import was closed` solo cuando es `closing`;
                           # desde la #35 lee `ownership` (obligatorio en GET /api/movements,
                           # ausente en las respuestas de los PATCH) y el parámetro
-                          # `ownership=doubtful`
+                          # `ownership=doubtful`; desde el 2026-12-17 lee
+                          # `investmentPurchase`, con la misma regla que `ownership`
+                          # (los tres viajan también en las listas de needs-attention)
     deposits.ts           # lo puro de los movimientos de depósito (#31): qué esconde la
                           # casilla, si cuentan 0, sus textos y `withKnownDeposit`. Vive en
                           # shared/ porque lo usan `statement` y `review`, que no se importan
+    purchases.ts          # lo puro de las compras de inversión de MyInvestor (cabo 55): si un
+                          # movimiento lo es (uno de depósito, no), su texto y
+                          # `withKnownPurchase`. Lo usan `statement`, `transfers` y ownership.ts
     ownership.ts          # lo puro del dinero entre tus cuentas (#35): qué es de entre tus
-                          # cuentas y qué es dudoso (un movimiento de depósito no es ninguna
-                          # de las dos), el texto junto a la cuenta en `Movements` y
+                          # cuentas y qué es dudoso (un movimiento de depósito o una compra de
+                          # inversión no es ninguna de las dos), el texto junto a la cuenta en `Movements` y
                           # `withKnownOwnership`. Lo usa `statement`; vive en shared/ como
                           # deposits.ts
     last-imports.ts       # GET /api/last-imports: tipos, `parseLastImports`, `getLastImports` y
@@ -584,6 +593,10 @@ src/
 > depósitos: `isBetweenOwnAccounts` de `shared/ownership.ts` se suma a
 > `hiddenWhenHiding` en el store. Un movimiento de depósito no entra (manda lo de la #31)
 > y un dudoso tampoco, porque cuenta.
+>
+> **Las compras de inversión de MyInvestor (cabo 55, 2026-12-17).** Igual que lo anterior:
+> `hideNotCounted` no las quita, así que las quita el navegador (`isInvestmentPurchase` de
+> `shared/purchases.ts`). El orden es el del contrato: depósito, compra, `ownership`.
 >
 > **Lo que el extracto escribe, y nada más.** Nació de solo lectura (feature #19). Desde
 > la #21 manda `PATCH /api/movements/:id` con **solo** `categoryId`, y desde la #22

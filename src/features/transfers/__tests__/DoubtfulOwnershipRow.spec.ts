@@ -78,4 +78,12 @@ describe('DoubtfulOwnershipRow (feature 35, R3, R10)', () => {
     expect(free.get('[data-test="ownership-mine"]').attributes('disabled')).toBeUndefined()
     expect(free.get('[data-test="ownership-not-mine"]').attributes('disabled')).toBeUndefined()
   })
+
+  it('says that a doubtful movement is a purchase (cabo 55)', () => {
+    const row = rowOf({ ...DOUBTFUL_OWN_OUT, investmentPurchase: { certain: true } })
+
+    expect(row.get('[data-test="ownership-reason"]').text()).toBe(
+      'Names "Banco Ficticio Norte", the bank of your account "Cartera inventada" · MyInvestor purchase',
+    )
+  })
 })

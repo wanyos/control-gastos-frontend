@@ -91,6 +91,7 @@ const rawMovement = (bookingDate: string): Record<string, unknown> => ({
   updatedAt: '2026-09-12T18:30:00.000Z',
   deposit: null,
   ownership: null,
+  investmentPurchase: null,
 })
 
 /** A raw page of `GET /api/movements?pageSize=1`. */

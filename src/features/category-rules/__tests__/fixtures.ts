@@ -425,6 +425,7 @@ export const movement = (
   updatedAt: '2026-08-06T18:30:00.000Z',
   deposit: null,
   ownership: null,
+  investmentPurchase: null,
   ...overrides,
 })
 

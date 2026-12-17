@@ -171,7 +171,11 @@ describe('rules (R2, R4, R6, R9, R12, R13)', () => {
         httpError(404, NOT_FOUND_BODY),
         'Nothing was saved: that category or rule no longer exists.',
       ],
-      ['network', networkError(), "Couldn't reach the server. Nothing was saved."],
+      [
+        'network',
+        networkError(),
+        "Couldn't reach the server. Reloading, to be sure of what was written.",
+      ],
       [
         'unreadable',
         unreadable(),
@@ -202,7 +206,9 @@ describe('rules (R2, R4, R6, R9, R12, R13)', () => {
     })
 
     it('says nothing changed when nothing could have', () => {
-      expect(deleteErrorMessage(networkError())).toBe("Couldn't delete the rule. Nothing changed.")
+      expect(deleteErrorMessage(networkError())).toBe(
+        "Couldn't reach the server. Reloading, to be sure of what was written.",
+      )
       expect(deleteErrorMessage(httpError(400, VALIDATION_BODY))).toBe(
         "Couldn't delete the rule. Nothing changed.",
       )
@@ -211,7 +217,7 @@ describe('rules (R2, R4, R6, R9, R12, R13)', () => {
     it('reloads only when the failure could have written something', () => {
       expect(needsRulesReload(httpError(409, CONFLICT_BODY))).toBe(false)
       expect(needsRulesReload(httpError(400, VALIDATION_BODY))).toBe(false)
-      expect(needsRulesReload(networkError())).toBe(false)
+      expect(needsRulesReload(networkError())).toBe(true)
       expect(needsRulesReload(httpError(404, NOT_FOUND_BODY))).toBe(true)
       expect(needsRulesReload(unreadable())).toBe(true)
       expect(needsRulesReload(new AppError('boom', UNKNOWN))).toBe(true)
@@ -366,7 +372,7 @@ describe('rules (R2, R4, R6, R9, R12, R13)', () => {
       expect(wroteNothing(httpError(400, VALIDATION_BODY))).toBe(true)
       expect(wroteNothing(httpError(404, NOT_FOUND_BODY))).toBe(true)
       expect(wroteNothing(httpError(409, CONFLICT_BODY))).toBe(true)
-      expect(wroteNothing(networkError())).toBe(true)
+      expect(wroteNothing(networkError())).toBe(false)
       expect(wroteNothing(httpError(500, CONFLICT_BODY))).toBe(false)
       expect(wroteNothing(unreadable())).toBe(false)
     })

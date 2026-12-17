@@ -93,6 +93,7 @@ const movement = (id: number, day: string) => ({
   excludedFromTotals: false,
   deposit: null,
   ownership: null,
+  investmentPurchase: null,
   transferId: null,
   daySequence: 1,
   createdAt: '2026-09-12T18:30:00.000Z',

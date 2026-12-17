@@ -23,7 +23,7 @@ describe('ExcludeConfirmDialog (R13)', () => {
   it('asks the other way round when the movements are going back in', () => {
     const wrapper = dialogOf({ excluded: false, count: 21 })
 
-    expect(document.body.textContent).toContain('Put 21 movements back in totals?')
+    expect(document.body.textContent).toContain('Remove "Not counted" from 21 movements?')
 
     wrapper.unmount()
   })

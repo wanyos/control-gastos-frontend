@@ -3,7 +3,8 @@
 > Este archivo se vacía al cerrar cada sesión y se mueve a `history.md`.
 > Mientras trabajas, **mantenlo actualizado en tiempo real**, no al final.
 
-- **Feature en curso:** ninguna (F46 `net-worth-account-dates` cerrada el 2026-12-16; comprobada en el navegador: cada cuenta enseña su propia fecha).
+- **Feature en curso:** ninguna. Cabos 54 a 59 cerrados el 2026-12-17, sin commit. **Siguiente:** la idea 9 de `../docs/ideas-de-mejora.md` (buscar en todos los meses); se le ha preguntado al humano si con una casilla junto al buscador (A) o siempre en todos los meses (B), sin respuesta todavía.
+- **Plan del implementer (`fixes-2026-12-17`):** un test en rojo por cabo; arreglo en `statement`, `review`, `category-rules`, `import`, `transfers` y `shared/`; guía de uso; `./init.sh`. Informe: `progress/implementations/fixes-2026-12-17.md`.
 - **Nivel de consumo:** medio (todos los subagentes en `opus`).
 
 Lo que sigue vivo está en `docs/roadmap.md` (tabla «Cabos sueltos con dueño») y, para las

@@ -30,7 +30,11 @@ import {
   movement as rawMovement,
   GROCERIES,
   NOT_FOUND_BODY,
+  NEUTRAL,
   OWN_BY_NAME,
+  PURCHASE_CERTAIN,
+  PURCHASE_DOUBTFUL_OWN,
+  PURCHASE_UNCERTAIN,
   OWN_MONTH_PAGE,
   PENDING_EXPENSE,
   changed,
@@ -1905,5 +1909,293 @@ describe('useStatementStore', () => {
     expect(store.lastAction).toEqual(undo)
     expect(store.actionNotice).toBe('Categorized as Groceries')
     expect(api.patches()).toHaveLength(1)
+  })
+
+  // ─── Roadmap, loose end 54 ─────────────────────────────────────────────────
+
+  describe('the Undo of a line that left the list (cabo 54)', () => {
+    /** A backend with state that applies the category filter, as the contract says. */
+    const filteredMonth = () => {
+      const rows = new Map(
+        [EXPENSE, EXPENSE_SAME_DAY, INCOME].map((row) => [row.id as number, { ...row }]),
+      )
+      return {
+        movements: (query: URLSearchParams) => {
+          const movements = [...rows.values()].filter((row) =>
+            query.get('uncategorized') === 'true'
+              ? row.categoryId === null
+              : query.get('categoryId') === null ||
+                String(row.categoryId) === query.get('categoryId'),
+          )
+          return json({
+            movements,
+            pagination: { page: 1, pageSize: 200, total: movements.length, totalPages: 1 },
+            totals: TOTALS,
+          })()
+        },
+        patch: (id: number, body: unknown) => {
+          const { categoryId } = body as { categoryId: number | null }
+          const category = [FOOD, GROCERIES].find((one) => one.id === categoryId) ?? null
+          const row = changed(rows.get(id) ?? {}, { categoryId, category })
+          rows.set(id, row)
+          return json(asPatchAnswer(row))()
+        },
+      }
+    }
+
+    it.each([
+      ['Uncategorized', { uncategorized: true }, 11, null],
+      ['a category', { categoryId: 1 }, 10, 1],
+    ])(
+      'with %s in the filter it sends the inverse PATCH and the line comes back',
+      async (_label, narrowed, id, previous) => {
+        const api = mockApi(filteredMonth())
+        const store = useStatementStore()
+        await store.show('2026-09', { ...EMPTY_FILTERS, ...narrowed })
+        expect(store.shownMovements.map((row) => row.id)).toEqual([id])
+
+        await store.categorize(id, 2)
+        expect(store.shownMovements).toEqual([])
+        expect(store.canUndo).toBe(true)
+
+        await store.undo()
+
+        expect(api.patches().map((call) => [call.path, call.rawBody])).toEqual([
+          [`/api/movements/${id}`, '{"categoryId":2}'],
+          [`/api/movements/${id}`, JSON.stringify({ categoryId: previous })],
+        ])
+        expect(store.shownMovements.map((row) => row.id)).toEqual([id])
+        expect(store.actionNotice).toBe('Change undone')
+        expect(store.canUndo).toBe(false)
+      },
+    )
+  })
+
+  // ─── Roadmap, loose end 55 ─────────────────────────────────────────────────
+
+  describe('the investment purchases of MyInvestor (cabo 55)', () => {
+    const PURCHASES = [PURCHASE_CERTAIN, PURCHASE_UNCERTAIN, PURCHASE_DOUBTFUL_OWN]
+
+    it('the checkbox takes them off the list and counts them as hidden', async () => {
+      const month = fakeMonth([...PURCHASES, EXPENSE, TRANSFER])
+      mockApi({ movements: month.movements })
+      const store = useStatementStore()
+
+      await store.show('2026-11')
+      expect(store.shown).toBe(5)
+
+      await store.show('2026-11', EMPTY_FILTERS, true)
+
+      expect(store.shownMovements.map((row) => row.id)).toEqual([10])
+      expect(store.visibleTotal).toBe(1)
+      // The paired transfer, by the backend, plus the three purchases, in the browser.
+      expect(store.hiddenCount).toBe(4)
+    })
+
+    it('a line keeps being a purchase after a PATCH, whose answer does not say it', async () => {
+      const answer = asPatchAnswer(changed(PURCHASE_CERTAIN, { categoryId: 1, category: FOOD }))
+      expect('investmentPurchase' in answer).toBe(false)
+      mockApi({ movements: fakeMonth(PURCHASES).movements, patch: json(answer) })
+      const store = useStatementStore()
+      await store.show('2026-11')
+
+      await store.categorize(80, 1)
+
+      const after = store.shownMovements.find((row) => row.id === 80)
+      expect(after?.categoryId).toBe(1)
+      expect(after).toHaveProperty('investmentPurchase', { certain: true })
+    })
+  })
+
+  // ─── Roadmap, loose end 57 ─────────────────────────────────────────────────
+
+  describe('another month or filter while something is being written (cabo 57)', () => {
+    /** September on screen; every later read of the movements waits in `reads`. */
+    const writing = async () => {
+      const patch = deferred()
+      const reads: ((one: Response | Error) => void)[] = []
+      let held = false
+      mockApi({
+        movements: () =>
+          held
+            ? new Promise<Response>((resolve, reject) => {
+                reads.push((one) => (one instanceof Error ? reject(one) : resolve(one)))
+              })
+            : json(MONTH_PAGE)(),
+        bulkPatch: patch.answer,
+      })
+      const store = useStatementStore()
+      await store.show('2026-09')
+      held = true
+      store.startSelecting()
+      store.toggleSelected(10)
+      const write = store.setExcluded(true)
+      const answerWrite = async () => {
+        patch.resolve(jsonResponse(bulkResult([asPatchAnswer(excluded(EXPENSE))])))
+        await flushPromises()
+      }
+      return { store, reads, write, answerWrite }
+    }
+
+    it.each([
+      ['another month', '2026-08', EMPTY_FILTERS],
+      ['another filter', '2026-09', { ...EMPTY_FILTERS, q: 'luz' }],
+    ])('%s ends up on screen, not loading forever', async (_label, month, filters) => {
+      const { store, reads, write, answerWrite } = await writing()
+
+      const loading = store.show(month, filters)
+      await answerWrite()
+      // Every read in flight answers, the oldest first.
+      for (const answer of reads) answer(jsonResponse(OTHER_MONTH_PAGE))
+      await Promise.all([loading, write])
+
+      expect(store.isLoading).toBe(false)
+      expect(store.error).toBeNull()
+      expect(store.month).toBe(month)
+      expect(store.filters).toEqual(filters)
+      expect(store.result?.totals.expense).toBe('99.99')
+      expect(store.shownMovements.map((row) => row.bookingDate)).toEqual(['2026-08-14'])
+    })
+
+    it('when the read after the write fails it says so, instead of loading forever', async () => {
+      const { store, reads, write, answerWrite } = await writing()
+
+      const loading = store.show('2026-08')
+      await answerWrite()
+      for (const answer of reads) answer(new TypeError('Failed to fetch'))
+      await Promise.all([loading, write])
+
+      expect(store.isLoading).toBe(false)
+      expect(store.error?.code).toBe('API_NETWORK')
+      // Never the figures of September under the name of August.
+      expect(store.result).toBeNull()
+    })
+
+    it('a quiet refresh with no month in flight still fails without a word', async () => {
+      const { store, reads, write, answerWrite } = await writing()
+
+      await answerWrite()
+      for (const answer of reads) answer(new TypeError('Failed to fetch'))
+      await write
+
+      expect(store.error).toBeNull()
+      expect(store.shown).toBe(5)
+    })
+  })
+
+  // ─── Roadmap, loose end 59 ─────────────────────────────────────────────────
+
+  describe('taking `Not counted` off what still does not count (cabo 59)', () => {
+    /** `seed` on screen and all of it ticked; the PATCH answers as the contract says. */
+    const ticked = async (seed: Record<string, unknown>[], hideNoise = false) => {
+      const month = fakeMonth(seed)
+      mockApi({
+        movements: month.movements,
+        bulkPatch: async (body) => {
+          const answer = (await (await month.bulkPatch(body)).json()) as {
+            movements: Record<string, unknown>[]
+          }
+          return jsonResponse(bulkResult(answer.movements.map(asPatchAnswer)))
+        },
+      })
+      const store = useStatementStore()
+      await store.show('2026-11', EMPTY_FILTERS, hideNoise)
+      store.startSelecting()
+      store.selectAllShown()
+      return store
+    }
+
+    it.each([
+      ['money between your accounts', OWN_BY_NAME],
+      ['a MyInvestor purchase', PURCHASE_CERTAIN],
+      ['one of a paired transfer', TRANSFER],
+      ['a neutral movement', NEUTRAL],
+      ['a deposit opening', DEPOSIT_OPENING],
+    ])('does not say that %s is back in the totals', async (_label, raw) => {
+      const store = await ticked([excluded(raw)])
+
+      await store.setExcluded(false)
+
+      expect(store.actionNotice).toBe('Mark removed: 1 movement still not in totals')
+    })
+
+    it('says how many are back and how many are not', async () => {
+      const store = await ticked(
+        [EXPENSE, OWN_BY_NAME, PURCHASE_CERTAIN].map((raw) => excluded(raw)),
+      )
+
+      await store.setExcluded(false)
+
+      expect(store.actionNotice).toBe('1 movement back in totals, 2 still not in totals')
+    })
+
+    it('the Undo says it too, also of lines the checkbox took off the list', async () => {
+      const store = await ticked([EXPENSE, DEPOSIT_DOUBTFUL], true)
+      await store.setExcluded(true)
+      expect(store.shownMovements).toEqual([])
+
+      await store.undo()
+
+      expect(store.shownMovements.map((row) => row.id)).toEqual([EXPENSE.id, DEPOSIT_DOUBTFUL.id])
+      expect(store.actionNotice).toBe('1 movement back in totals, 1 still not in totals')
+    })
+  })
+
+  // Roadmap, loose end 57: the quiet refresh takes over from the reload after a failed
+  // write as well, and must leave `Load more` working (loose end 48, case 1).
+  it('Load more works after a quiet refresh during the reload of a failed write (cabo 57)', async () => {
+    const held: ((response: Response) => void)[] = []
+    let hold = false
+    mockApi({
+      movements: (query) => {
+        if (hold) return new Promise<Response>((resolve) => held.push(resolve))
+        return json(query.get('page') === '2' ? BIG_MONTH_PAGE_TWO : BIG_MONTH_PAGE_ONE)()
+      },
+      patch: networkDown,
+    })
+    const similar = useCategorizeSimilarStore()
+    const store = useStatementStore()
+    await store.show('2026-09')
+    const first = store.shownMovements[0]
+    if (!first) throw new Error('no rows')
+    hold = true
+
+    const write = store.categorize(first.id, 2)
+    await flushPromises()
+    similar.changedRun += 1
+    await flushPromises()
+    expect(held).toHaveLength(2)
+    for (const answer of held) answer(jsonResponse(BIG_MONTH_PAGE_ONE))
+    await write
+    await flushPromises()
+    hold = false
+    const before = store.shown
+    await store.loadMore()
+
+    expect(store.shown).toBeGreaterThan(before)
+  })
+
+  it('the list that arrives after a month that failed takes its error away (cabo 57)', async () => {
+    const patch = deferred()
+    let down = false
+    mockApi({
+      movements: () => (down ? networkDown() : json(MONTH_PAGE)()),
+      bulkPatch: patch.answer,
+    })
+    const store = useStatementStore()
+    await store.show('2026-09')
+    store.startSelecting()
+    store.toggleSelected(10)
+    const write = store.setExcluded(true)
+    down = true
+    await store.show('2026-08')
+    expect(store.error).not.toBeNull()
+    down = false
+
+    patch.resolve(jsonResponse(bulkResult([asPatchAnswer(excluded(EXPENSE))])))
+    await write
+
+    expect(store.error).toBeNull()
+    expect(store.shown).toBe(5)
   })
 })

@@ -612,6 +612,7 @@ export const doubtfulIdsPage = (...ids: number[]) => ({
       ownAccountName: 'Cartera inventada',
       matchedText: 'Banco Ficticio Norte',
     },
+    investmentPurchase: null,
   })),
   pagination: { page: 1, pageSize: 200, total: ids.length, totalPages: ids.length > 0 ? 1 : 0 },
   totals: { income: '0.00', expense: '0.00', net: '0.00' },

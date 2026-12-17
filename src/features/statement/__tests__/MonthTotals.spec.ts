@@ -67,11 +67,15 @@ describe('MonthTotals (R5, R6, R7)', () => {
 
     /** The sentence always in sight, letter by letter (feature 29, R8; feature 31, R10). */
     const FIGURES_LINE =
-      'These figures leave out the movements labelled "Transfer" or "Not counted", and count a deposit only by its interest.'
+      'These figures leave out the movements labelled "Transfer", "Not counted" or "MyInvestor purchase", and count a deposit only by its interest.'
 
     /** The sixth folded sentence, about deposits (feature 31, R10). */
     const DEPOSIT_LINE =
       'Opening or cancelling a deposit is not counted. When one matures, only its interest counts. A doubtful one counts nothing until the app knows how much was put in.'
+
+    /** The seventh, about the investment purchases (roadmap, loose end 55). */
+    const PURCHASE_LINE =
+      '"MyInvestor purchase" is put by the app on the money you invest from MyInvestor. It does not count, even without "Not counted".'
 
     /** The folded sentences, in order and letter by letter (feature 29, R10). */
     const MORE_LINES = [
@@ -81,6 +85,7 @@ describe('MonthTotals (R5, R6, R7)', () => {
       'If only one of the two movements of a transfer was imported, it still counts until you mark it as "Not counted".',
       'The app can pair two movements that are not a transfer. Unlink them in "Transfers".',
       DEPOSIT_LINE,
+      PURCHASE_LINE,
     ]
 
     const AMBIGUOUS_TWO = '2 groups look like transfers but could not be paired automatically.'
@@ -110,7 +115,7 @@ describe('MonthTotals (R5, R6, R7)', () => {
       expect(more.get('summary').text()).toBe('More about what counts')
       expect(totals.findAll('details')).toHaveLength(1)
 
-      // Six sentences, each in its own list item, in order (R10; the sixth since feature 31).
+      // Seven sentences, each in its own list item, in order (R10; the sixth since feature 31).
       expect(items().map((item) => item.text())).toEqual(MORE_LINES)
       expect(more.findAll('ul')).toHaveLength(1)
 
@@ -119,7 +124,7 @@ describe('MonthTotals (R5, R6, R7)', () => {
       expect(withGroups.map((item) => item.text())).toEqual([...MORE_LINES, AMBIGUOUS_TWO])
       expect(withGroups.at(-1)?.attributes('data-test')).toBe('statement-ambiguous-note')
       for (const none of [null, 0]) {
-        expect(items(none)).toHaveLength(6)
+        expect(items(none)).toHaveLength(7)
         expect(
           mountTotals({ ambiguousGroups: none })
             .find('[data-test="statement-ambiguous-note"]')
@@ -175,7 +180,9 @@ describe('MonthTotals (R5, R6, R7)', () => {
     it('says what the figures are made of, how to read the month clean, and what no count knows', () => {
       const text = note().text()
 
-      expect(text).toContain('leave out the movements labelled "Transfer" or "Not counted"')
+      expect(text).toContain(
+        'leave out the movements labelled "Transfer", "Not counted" or "MyInvestor purchase"',
+      )
       expect(text).toContain('Tick "Hide what does not count" to take them off the list')
       expect(text).toContain('keeps its category')
       expect(text).toContain('If only one of the two movements of a transfer was imported')

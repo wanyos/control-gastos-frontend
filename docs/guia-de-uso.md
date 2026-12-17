@@ -633,7 +633,13 @@ nombre del mes. Pulsa `Previous`.
     sexta es
     `Opening or cancelling a deposit is not counted. When one matures, only its interest counts. A doubtful one counts nothing until the app knows how much was put in.`
     Si hay grupos que parecen traspasos y no se pudieron emparejar, su frase
-    sigue saliendo la última, después de esas seis.
+    sigue saliendo la última, después de las fijas.
+
+    **Desde el 2026-12-17** la frase a la vista nombra también las compras de
+    inversión:
+    `These figures leave out the movements labelled "Transfer", "Not counted" or "MyInvestor purchase", and count a deposit only by its interest.`
+    Las frases fijas son **siete**; la séptima es
+    `"MyInvestor purchase" is put by the app on the money you invest from MyInvestor. It does not count, even without "Not counted".`
 
 **Nuevo desde la feature 31, sin probar en tu primera revisión: los
 movimientos de depósito.** Desde su feature 57, el backend reconoce solo los
@@ -693,6 +699,23 @@ enseña así, con la casilla `Hide what does not count` quitada:
   feature 31.
 - Tras cambiar la categoría de una línea con `Between your accounts`, la línea
   **sigue** tachada y con ese texto.
+
+**Nuevo desde el 2026-12-17: las compras de inversión de MyInvestor.** Desde su
+feature 71, el backend no cuenta en las sumas lo que inviertes desde la cuenta de
+MyInvestor, aunque no lo marques. Antes esas líneas salían aquí como un gasto
+normal y las cifras no cuadraban con la lista. Ahora:
+
+- Una compra lleva `MyInvestor purchase` en gris junto a la cuenta, con el importe
+  tachado y en gris y el concepto en gris. Al dejar el ratón encima sale
+  `MyInvestor purchase: not counted in this month's figures`. Sale igual si la
+  aplicación está segura de que es una compra o si no lo está (esas últimas son
+  las de `Uncertain MyInvestor purchases` en `Needs attention`).
+- Si además la marcaste tú, salen las dos palabras: `MyInvestor purchase` y
+  `Not counted`.
+- La casilla `Hide what does not count` la quita de la lista y la suma al número
+  de `Hiding`. Las tres cifras no se mueven.
+- Si una compra es también dudosa de dinero propio, aquí solo dice
+  `MyInvestor purchase`: no cuenta, respondas lo que respondas en `Transfers`.
 
 ### Qué probar — corregir la categoría de un movimiento (escribe)
 
@@ -793,6 +816,11 @@ enseña así, con la casilla `Hide what does not count` quitada:
     **vuelven a ser las que apuntaste**, y el texto `1 movement back in totals`.
     -- ok
 
+    **Desde el 2026-12-17**, si el movimiento sigue sin contar aunque le quites la
+    marca (dinero entre tus cuentas, una compra de MyInvestor, un `Transfer`…), el
+    texto lo dice: `Mark removed: 1 movement still not in totals`. Con varios,
+    `2 movements back in totals, 1 still not in totals`.
+
 22. Marca un movimiento que ya tenga `Not counted` y pulsa
     `Exclude from totals`. **Debes ver**
     `Nothing to change: those movements are already like that.` No se envía
@@ -818,7 +846,8 @@ al salir de la pantalla. Pasado ese momento, se deshace a mano como dice la
 tabla.
 
 A partir de 20 movimientos, `Exclude from totals` e `Include in totals`
-preguntan antes, diciendo el número exacto. Lo marcado con las casillas se
+preguntan antes, diciendo el número exacto (al quitar la marca,
+`Remove "Not counted" from 21 movements?`). Lo marcado con las casillas se
 suelta al cambiar de mes o de filtro: marcar una cuenta entera son varias
 veces, una por mes.
 
@@ -829,7 +858,8 @@ veces, una por mes.
 - **Con la casilla `Hide what does not count` quitada, el recuento y las
   cifras no cuadran a ojo**: el número de movimientos cuenta también los
   `Transfer`, los `Not counted`, las aperturas y cancelaciones de depósito y,
-  desde la feature 35, los `Between your accounts`, y las tres cifras no.
+  desde la feature 35, los `Between your accounts`, además de los
+  `MyInvestor purchase`, y las tres cifras no.
   Con la casilla puesta, cuadran salvo en dos casos que la casilla deja a la vista a propósito: un vencimiento de depósito, que en la
   lista enseña lo que dio el banco y en las cifras solo suma lo que dice
   `Counts …`, y uno dudoso, que no suma nada.
@@ -885,8 +915,9 @@ veces, una por mes.
 - `Load more` solo aparece si un mes tiene más de 200 movimientos. El
   2026-09-26 tu mes más cargado tenía 93.
 - Si una escritura falla por un corte de red, la pantalla dice
-  `Couldn't reach the server. Nothing changed.` sin comprobarlo. Si te pasa,
-  recarga la página para ver qué quedó escrito de verdad.
+  `Couldn't reach the server. Reloading, to be sure of what was written.` y vuelve
+  a pedir el mes: lo que ves después es lo que quedó escrito. Si el servidor sigue
+  sin contestar, sale el error del mes con `Try again`.
 
 > **Mis notas de esta prueba**
 > - Falla:
@@ -927,6 +958,10 @@ vez al terminar una importación si ya la habías abierto.
    `Difference …`, con el archivo; una línea no leída, el archivo, `Line …` y el
    motivo en castellano; un tramo sin datos, el banco, el nombre y
    `Missing 1 Feb 2026 – 31 Mar 2026` en ámbar.
+
+   Desde el 2026-12-17, un dudoso de dinero propio que además es una compra de
+   inversión termina en `not counted: MyInvestor purchase`, en vez de decir que
+   cuenta hasta que respondas.
 
 4. En los dudosos de dinero propio y en los traspasos por enlazar, **debes ver**
    `Open Transfers`: lleva a `Transfers` (a la pantalla, no al movimiento). En un
@@ -1345,6 +1380,12 @@ aplican.
     **La regla desaparece** de la lista.
     -- ok
 
+    **Desde el 2026-12-17**, si se corta la red al crear, cambiar o borrar una
+    regla, sale
+    `Couldn't reach the server. Reloading, to be sure of what was written.` y la
+    lista de reglas se vuelve a pedir: la regla puede haberse guardado aunque no
+    llegara la respuesta. Antes decía que no se había guardado nada.
+
 ### Qué probar — aplicar las reglas (escribe en muchos movimientos y no se deshace)
 
 > **Haz este paso solo si quieres.** Aplica **todas** tus reglas, no solo la
@@ -1426,7 +1467,8 @@ aplican.
 22. Si crear la regla falla (por ejemplo, porque otra regla ya usa ese
     texto), **debes ver** la frase en inglés en la fila de esa propuesta
     (`Nothing was saved: another rule already uses that text.`), y la lista,
-    tus reglas y el recuadro como estaban.
+    tus reglas y el recuadro como estaban. Si lo que falla es la red, no se sabe
+    si se guardó: las propuestas y tus reglas se vuelven a pedir.
 
 ### Qué escribe y cómo se deshace
 
@@ -1535,9 +1577,14 @@ que son grupos que la importación no supo emparejar.
 
 5. Pulsa `Unlink` en una pareja y **lee la pregunta sin aceptarla**. **Debe**
    nombrar los dos movimientos y decir
-   `Both movements will count in your totals again.` y
+   `Both movements may count in your totals again.` y
    `The next import won't pair these two again.` Pulsa `Cancel`.
    -- ok
+
+   Hasta el 2026-12-17 decía `will` en vez de `may`. Un movimiento que es dinero
+   entre tus cuentas, una compra de MyInvestor o de un depósito puede seguir sin
+   contar sin la pareja, y esta pantalla no tiene ese dato. Si uno de los dos está
+   marcado como `Not counted`, sí dice seguro que ese sigue fuera.
 
 ### Qué probar — desenlazar y volver a enlazar (escribe y mueve las sumas)
 
@@ -1551,12 +1598,14 @@ que son grupos que la importación no supo emparejar.
 
 7. En `Transfers`, pulsa `Unlink` y luego `Yes, unlink`. **Debes ver** que la
    pareja desaparece, que el número de `Linked pairs` baja en uno, y la línea
-   verde `Pair unlinked. Its two movements count in your totals again.` con
+   verde `Pair unlinked. Its two movements may count in your totals again.` con
    `Undo`.
    -- ok
 
 8. En la otra pestaña, recarga `Movements`. **Debes ver** que `Money in` y
-   `Money out` han subido, cada una, exactamente en el importe de la pareja.
+   `Money out` han subido, cada una, exactamente en el importe de la pareja, salvo
+   que el movimiento salga con `Between your accounts`, `MyInvestor purchase` o
+   como depósito: ese sigue sin contar (de un vencimiento, solo el interés).
    El 2026-10-02, con una pareja de 1.000 € del 9 de septiembre de 2026,
    septiembre pasó de 161,82 € y 966,84 € a 1.161,82 € y 1.966,84 €.
    -- ok
@@ -1598,13 +1647,14 @@ con datos fabricados.
 
 14. Pulsa `Transfers`. **Debes ver**, arriba del todo, la sección
     `Doubtful: between your accounts?` con la frase
-    `Each one only names the bank of one of your accounts. It counts in your totals until you answer.`
+    `Each one only names the bank of one of your accounts. It counts in your totals until you answer, unless it is a deposit movement or a MyInvestor purchase.`
     Si no hay ninguno, debajo sale
     `No doubtful movements. When a movement only names the bank of one of your accounts, it shows up here so you can say whether it is yours.`
 
 15. Si hay alguno, **debes ver** una tarjeta por cada uno con: la fecha y la
     cuenta en pequeño, el concepto, el motivo
-    (`Names "<texto>", the bank of your account "<cuenta>"`), el importe con su
+    (`Names "<texto>", the bank of your account "<cuenta>"`, y detrás
+    `· MyInvestor purchase` si es una compra de inversión), el importe con su
     signo y dos botones, `It's mine` y `Not mine`.
 
 16. Pulsa `It's mine` en uno que sepas que es tuyo. No pregunta. **Debes ver**
@@ -1623,6 +1673,12 @@ con datos fabricados.
     tarjeta desaparece de la lista. Ese movimiento sigue contando, como antes
     de responder, y en `Movements` deja de llevar `Doubtful`.
 
+    En una compra de MyInvestor, la respuesta no cambia ninguna cifra y la línea
+    verde lo dice: `Marked as yours. It does not count in your totals.` o
+    `Marked as not yours. It does not count in your totals: it is a MyInvestor purchase.`
+    En un movimiento de depósito dice solo `Marked as yours.` o
+    `Marked as not yours.`
+
 19. Mientras se guarda una respuesta, los botones `It's mine` y `Not mine` de
     todas las tarjetas están apagados: se responde de uno en uno. Abrir o
     recargar la pantalla no responde nada: solo tu clic.
@@ -1637,7 +1693,7 @@ con datos fabricados.
 
 | Acción | Qué cambia exactamente | Qué no cambia nunca | Cómo se deshace |
 |---|---|---|---|
-| `Unlink` | Quita el enlace entre los dos movimientos. Los dos vuelven a contar en las sumas de su mes. El backend recuerda que no debe volver a emparejarlos | Importe, fecha, concepto, categoría, estado y la marca de «no cuenta» | **Solo con `Undo`**, que los vuelve a enlazar |
+| `Unlink` | Quita el enlace entre los dos movimientos. Los dos vuelven a contar en las sumas de su mes, salvo el que no cuente por otro motivo (marcado, dinero entre tus cuentas, compra de MyInvestor o depósito). El backend recuerda que no debe volver a emparejarlos | Importe, fecha, concepto, categoría, estado y la marca de «no cuenta» | **Solo con `Undo`**, que los vuelve a enlazar |
 | `Link these two` | Enlaza los dos movimientos. Los dos dejan de contar en las sumas | Lo mismo | `Undo`. O más tarde, con `Unlink` sobre la pareja nueva |
 | `It's mine` (desde la feature 35) | Guarda que ese movimiento es dinero tuyo: deja de contar en las sumas de `Movements`, `Overview` y `Expenses by category`, y deja de salir como dudoso | Importe, fecha, concepto, categoría, estado, la marca de «no cuenta» y los traspasos | **Solo con `Undo`**, mientras sigas en la pantalla. Pasado el `Undo`, se corrige desde la API, en una sesión del backend |
 | `Not mine` (desde la feature 35) | Guarda que ese movimiento no es dinero tuyo: sigue contando y deja de salir como dudoso | Lo mismo | Lo mismo |
@@ -1838,8 +1894,12 @@ archivos nuevos, a su lado sale un aviso con cuántos son.
    `Partially imported` o `Nothing was imported`.
 
 7. Bajo el titular, **debes ver** cuatro contadores: `New movements`,
-   `Already imported`, `Investment files updated` y `Files not imported`. Si
-   entraron movimientos nuevos, una frase dice cuántos esperan tu revisión.
+   `Already imported`, `Investment files updated` y `Files not imported`.
+
+   La importación confirma sola lo que trae. Solo si no ha podido hacerlo y han
+   entrado movimientos nuevos, una frase dice cuántos esperan tu revisión
+   (`39 new movements are waiting for your review`). Hasta el 2026-12-17 esa
+   frase salía siempre, aunque en `Review` no quedara nada.
 
    **Nuevo desde la feature 43, sin probar en tu primera revisión:** justo
    debajo, un bloque `Needs attention` con lo que la importación ha dejado por
@@ -2107,8 +2167,6 @@ esto existe todavía en la aplicación.
 - **El texto que propone la ventana de reglas**, que a veces arrastra palabras
   de trámite. Anotado, sin fecha.
 
-- **Un corte de red al escribir se cuenta como «no cambió nada»** en `Review`,
-  `Movements` y `Transfers`, sin comprobarlo. Anotado, sin fecha.
 - No hay página para una dirección que no existe.
 
 Los gastos recurrentes, que estaban en esta lista esperando al backend,

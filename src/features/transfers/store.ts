@@ -10,9 +10,8 @@ import {
   ANSWER_UNDONE_NOTICE,
   LINKED_NOTICE,
   LINK_UNDONE_NOTICE,
-  MINE_NOTICE,
-  NOT_MINE_NOTICE,
   RELINKED_NOTICE,
+  answeredNotice,
   linkProblem,
   transferWriteError,
   unlinkedNotice,
@@ -248,10 +247,11 @@ export const useTransfersStore = defineStore('transfers', () => {
    * on `It's mine` or `Not mine`. Offers to undo it.
    */
   async function answerOwnership(id: number, decision: 'mine' | 'not_mine'): Promise<void> {
+    const movement = ownership.value.find((one) => one.id === id)
     await write('ownership', async () => {
       await setOwnershipDecision(id, decision)
       return {
-        summary: decision === 'mine' ? MINE_NOTICE : NOT_MINE_NOTICE,
+        summary: answeredNotice(movement, decision),
         undo: { kind: 'ownership', movementId: id },
       }
     })

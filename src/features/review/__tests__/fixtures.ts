@@ -40,6 +40,7 @@ const base = {
   deposit: null,
   /** Since the backend's feature 62, only in `GET /api/movements`; null = not own money. */
   ownership: null,
+  investmentPurchase: null,
 }
 
 /** An expense with a category. */
@@ -200,6 +201,7 @@ export const asPatchAnswer = (raw: object): object => {
   const answer: Record<string, unknown> = { ...raw }
   delete answer.deposit
   delete answer.ownership
+  delete answer.investmentPurchase
   return answer
 }
 

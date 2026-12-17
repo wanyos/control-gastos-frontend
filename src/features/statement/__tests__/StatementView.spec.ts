@@ -310,7 +310,7 @@ describe('StatementView', () => {
       // Feature 23: the note no longer names a month nor carries a single digit (R14).
       // Feature 29: its first sentence is the one always in sight.
       expect(wrapper.get('[data-test="statement-totals-line"]').text()).toBe(
-        'These figures leave out the movements labelled "Transfer" or "Not counted", and count a deposit only by its interest.',
+        'These figures leave out the movements labelled "Transfer", "Not counted" or "MyInvestor purchase", and count a deposit only by its interest.',
       )
       expect(wrapper.get('[data-test="statement-totals-note"]').text()).not.toMatch(/\d/)
     })

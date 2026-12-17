@@ -148,7 +148,7 @@ describe('transfers store', () => {
       expect(api.reads(AMBIGUOUS)).toBe(2)
       expect(store.pendingUnlink).toBeNull()
       expect(store.notice).toEqual({
-        summary: 'Pair unlinked. Its two movements count in your totals again.',
+        summary: 'Pair unlinked. Its two movements may count in your totals again.',
         error: null,
         undo: { kind: 'relink', expenseId: 33339, incomeId: 24377 },
       })
@@ -161,7 +161,7 @@ describe('transfers store', () => {
       const cases = [
         [
           marked(FINE_100, true, false),
-          'Pair unlinked. One movement counts in your totals again; the other stays out because you marked it as not counted.',
+          'Pair unlinked. One movement may count in your totals again; the other stays out because you marked it as not counted.',
         ],
         [
           marked(FINE_100, true, true),
@@ -520,6 +520,42 @@ describe('transfers store', () => {
       })
       expect(doubtfulReads(api)).toHaveLength(2)
       expect(store.ownership.map((one) => one.id)).toEqual([9102])
+    })
+
+    // Roadmap, loose end 55: a purchase does not count, and a deposit goes by its own rule.
+    it.each([
+      [
+        'a purchase',
+        { investmentPurchase: { certain: false } },
+        'Marked as yours. It does not count in your totals.',
+        'Marked as not yours. It does not count in your totals: it is a MyInvestor purchase.',
+      ],
+      [
+        'a deposit movement',
+        {
+          deposit: {
+            kind: 'opening',
+            principal: '350.00',
+            countedAmount: '0.00',
+            ambiguous: false,
+            reason: null,
+            candidateMovementIds: [],
+          },
+        },
+        'Marked as yours.',
+        'Marked as not yours.',
+      ],
+    ])('the answer about %s never says it counts (cabo 55)', async (_label, fields, mine, not) => {
+      const raw = { ...DOUBTFUL_OWN_OUT, ...fields }
+      const { store } = await loaded({
+        doubtful: json(doubtfulPage(raw)),
+        answer: json(answeredMovement(raw)),
+      })
+
+      await store.answerOwnership(9101, 'mine')
+      expect(store.notice.summary).toBe(mine)
+      await store.answerOwnership(9101, 'not_mine')
+      expect(store.notice.summary).toBe(not)
     })
 
     it('undo sends a null decision for the same movement and reloads', async () => {

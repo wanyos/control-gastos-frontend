@@ -1,35 +1,39 @@
 // How money between your own accounts is painted in `Movements` (feature 35). It lives
 // in `shared/` next to `deposits.ts`, which it follows: pure functions over the backend's
 // `ownership` field (contract, `GET /api/movements`); nothing is computed here. A deposit
-// movement paints nothing of it: it counts what its own rule says (contract).
+// movement paints nothing of it: it counts what its own rule says (contract). Nor does an
+// investment purchase count, whatever its `ownership`.
 
 import type { Movement, MovementOwnership } from '@/shared/movements'
+import { PURCHASE_LABEL, isInvestmentPurchase } from '@/shared/purchases'
 
 export const BETWEEN_OWN_ACCOUNTS_LABEL = 'Between your accounts'
 export const OWN_MONEY_HINT = "Money between your accounts: not counted in this month's figures"
 const DOUBTFUL_TAIL = 'counts until you answer in Transfers'
+const PURCHASE_TAIL = `not counted: ${PURCHASE_LABEL}`
 
-const isDepositMovement = (m: Movement): boolean => m.deposit != null
+/** A rule that goes before this one decides what the movement counts (contract). */
+const hasOwnRule = (m: Movement): boolean => m.deposit != null || isInvestmentPurchase(m)
 
-/** `own` or `mine`, and not a deposit movement: it does not count, and the checkbox hides it. */
+/** `own` or `mine`, with no rule of its own: it does not count, and the checkbox hides it. */
 export function isBetweenOwnAccounts(m: Movement): boolean {
   const status = m.ownership?.status
-  return !isDepositMovement(m) && (status === 'own' || status === 'mine')
+  return !hasOwnRule(m) && (status === 'own' || status === 'mine')
 }
 
-/** `doubtful`, and not a deposit movement: it still counts until the human answers. */
+/** `doubtful`, with no rule of its own: it still counts until the human answers. */
 export function isDoubtfulOwnership(m: Movement): boolean {
-  return !isDepositMovement(m) && m.ownership?.status === 'doubtful'
+  return !hasOwnRule(m) && m.ownership?.status === 'doubtful'
 }
 
 /** The text next to the account, or null when there is nothing to say. */
 export function ownershipLine(m: Movement): string | null {
   if (isBetweenOwnAccounts(m)) return BETWEEN_OWN_ACCOUNTS_LABEL
-  if (!isDoubtfulOwnership(m)) return null
+  const isDoubtfulPurchase = isInvestmentPurchase(m) && m.ownership?.status === 'doubtful'
+  if (!isDoubtfulOwnership(m) && !isDoubtfulPurchase) return null
+  const tail = isDoubtfulPurchase ? PURCHASE_TAIL : DOUBTFUL_TAIL
   const matched = m.ownership?.matchedText ?? null
-  return matched === null
-    ? `Doubtful · ${DOUBTFUL_TAIL}`
-    : `Doubtful · names ${matched} · ${DOUBTFUL_TAIL}`
+  return matched === null ? `Doubtful · ${tail}` : `Doubtful · names ${matched} · ${tail}`
 }
 
 /**

@@ -391,7 +391,7 @@ test('unlinking asks first, Cancel sends nothing, and Undo links the pair back',
   await rows.nth(2).getByTestId('pair-unlink').click()
   await expect(page.getByTestId('unlink-confirm')).toContainText('Unlink this pair?')
   await expect(page.getByTestId('unlink-confirm-consequence')).toHaveText(
-    'Both movements will count in your totals again.',
+    'Both movements may count in your totals again.',
   )
   await expect(page.getByTestId('unlink-confirm-memory')).toHaveText(
     "The next import won't pair these two again.",
@@ -408,7 +408,7 @@ test('unlinking asks first, Cancel sends nothing, and Undo links the pair back',
   await page.getByTestId('unlink-continue').click()
 
   await expect(page.getByTestId('transfers-action-summary')).toContainText(
-    'Pair unlinked. Its two movements count in your totals again.',
+    'Pair unlinked. Its two movements may count in your totals again.',
   )
   await expect(page.getByTestId('pairs-heading')).toHaveText('Linked pairs (3)')
   await expect(page.getByTestId('pair-bizum')).toHaveCount(0)

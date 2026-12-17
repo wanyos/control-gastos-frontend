@@ -151,7 +151,9 @@ describe('SuggestedRuleRow (feature 33)', () => {
     )
     // The category chosen survives the failure.
     await choose(wrapper, '4')
-    await wrapper.setProps({ failure: "Couldn't reach the server. Nothing was saved." })
+    await wrapper.setProps({
+      failure: "Couldn't reach the server. Reloading, to be sure of what was written.",
+    })
     expect(
       (wrapper.get('[data-test="suggested-rule-category"] select').element as HTMLSelectElement)
         .value,

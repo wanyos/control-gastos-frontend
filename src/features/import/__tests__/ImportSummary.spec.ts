@@ -34,12 +34,18 @@ describe('ImportSummary (R9)', () => {
     )
   })
 
-  it('shows the review sentence as plain text, without a link', () => {
-    const wrapper = mountSummary(CLEAN_REPORT)
+  it('shows the review sentence as plain text, without a link, when nothing was closed', () => {
+    const wrapper = mountSummary({ ...CLEAN_REPORT, closing: null })
 
     const sentence = wrapper.get('[data-test="review-sentence"]')
     expect(sentence.text()).toBe('1 new movement is waiting for your review')
     expect(wrapper.find('a').exists()).toBe(false)
+  })
+
+  it('does not say that movements wait for a review the import already did (cabo 56)', () => {
+    const wrapper = mountSummary(FULL_REPORT)
+
+    expect(wrapper.find('[data-test="review-sentence"]').exists()).toBe(false)
   })
 
   it('shows neither the review sentence nor the final line when there is nothing to say', () => {

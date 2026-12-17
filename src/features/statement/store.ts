@@ -11,6 +11,7 @@ import { toAppError } from '@/shared/errors'
 import type { AppError } from '@/shared/errors'
 import { MAX_IDS, getMovements, needsReload } from '@/shared/movements'
 import { isBetweenOwnAccounts, withKnownOwnership } from '@/shared/ownership'
+import { isInvestmentPurchase, withKnownPurchase } from '@/shared/purchases'
 
 import {
   NOTHING_TO_CHANGE,
@@ -20,6 +21,7 @@ import {
   findCategoryName,
   hasCategoryFilter,
   matchesCategoryFilter,
+  staysOutUnmarked,
   writeErrorMessage,
 } from './actions'
 import { EMPTY_FILTERS, hiddenCountQuery, monthQuery } from './filters'
@@ -130,6 +132,12 @@ export const useStatementStore = defineStore('statement', () => {
    * replace, and the pages already brought would be lost (roadmap, loose end 47).
    */
   let isReloadingAfterFailure = false
+  /**
+   * Every movement read so far, as the last GET sent it: the PATCH answers carry neither
+   * `deposit` nor `ownership` nor `investmentPurchase`, and the line of an Undo may no
+   * longer be on screen (roadmap, loose ends 54 and 59).
+   */
+  const lastRead = new Map<number, Movement>()
   let accountsRequested = false
   let categoriesRequested = false
   let ambiguousRequested = false
@@ -142,11 +150,12 @@ export const useStatementStore = defineStore('statement', () => {
 
   /**
    * What the checkbox takes off in the browser, because the backend has no filter for
-   * it: the resolved deposit openings and cancellations (feature 31, R11) and the money
-   * between your accounts (feature 35, R16). A doubtful one counts, so it stays.
+   * it: the resolved deposit openings and cancellations (feature 31, R11), the money
+   * between your accounts (feature 35, R16) and the investment purchases (roadmap, loose
+   * end 55). A doubtful one of own money counts, so it stays.
    */
   const hiddenBySwitch = (movement: Movement): boolean =>
-    hiddenWhenHiding(movement) || isBetweenOwnAccounts(movement)
+    hiddenWhenHiding(movement) || isInvestmentPurchase(movement) || isBetweenOwnAccounts(movement)
 
   /**
    * The loaded rows the list paints. With the checkbox on, what `hiddenBySwitch` names is
@@ -194,6 +203,16 @@ export const useStatementStore = defineStore('statement', () => {
     const pagination = result.value?.pagination
     return pagination ? page.value < pagination.totalPages : false
   })
+
+  /** The read every list of this screen goes through: what it brings is remembered. */
+  async function readMovements(
+    query: ReturnType<typeof monthQuery>,
+    client?: HttpClient,
+  ): Promise<MovementPage> {
+    const answer = await getMovements(query, client)
+    for (const movement of answer.movements) lastRead.set(movement.id, movement)
+    return answer
+  }
 
   /**
    * Loads a month with the filters it is looked at through, from scratch. Whatever
@@ -254,7 +273,7 @@ export const useStatementStore = defineStore('statement', () => {
     forgetAction()
     let loaded = false
     try {
-      const answer = await getMovements(monthQuery(next, nextFilters, 1, nextHideNoise), client)
+      const answer = await readMovements(monthQuery(next, nextFilters, 1, nextHideNoise), client)
       if (run !== loadRun) return
       if (keepListOnScreen) forgetPreviousRead()
       result.value = answer
@@ -323,7 +342,7 @@ export const useStatementStore = defineStore('statement', () => {
     isLoadingMore.value = true
     error.value = null
     try {
-      const loaded = await getMovements(
+      const loaded = await readMovements(
         monthQuery(month.value, filters.value, next, hideNoise.value),
         client,
       )
@@ -368,17 +387,26 @@ export const useStatementStore = defineStore('statement', () => {
     extra.value.find((movement) => movement.id === id)
 
   /**
+   * The movement a PATCH answered with, whole. Its answers never carry `deposit`: it keeps
+   * the one of the last read, or a maturity would be painted as a whole income until the
+   * next load (feature 31, R2). Nor `ownership` (feature 35, R2) nor `investmentPurchase`:
+   * the same, or money that does not count would count again on screen.
+   */
+  function withLastRead(answer: Movement): Movement {
+    const known = lastRead.get(answer.id)
+    return withKnownPurchase(
+      withKnownOwnership(withKnownDeposit(answer, known?.deposit), known?.ownership),
+      known?.investmentPurchase,
+    )
+  }
+
+  /**
    * Puts the movement the API gave back in the place of the old row (R7), and takes it
    * out when it no longer belongs under the active category filter (R8). `totals` and
    * `pagination` are NEVER touched here: they are the backend's (R10).
    */
   function adoptUpdated(answer: Movement): void {
-    // The PATCH answers never carry `deposit`: the row keeps the one of the last read,
-    // or a maturity would be painted as a whole income until the next load (feature 31, R2).
-    // Nor `ownership`: the same, or money between your accounts would count again on
-    // screen (feature 35, R2).
-    const known = rowOf(answer.id)
-    const updated = withKnownOwnership(withKnownDeposit(answer, known?.deposit), known?.ownership)
+    const updated = withLastRead(answer)
     // Three ways of no longer belonging to what is on screen: the category filter of the
     // F21 and — since the F23 — the switch, when the row is now marked or paired and is
     // not a deposit movement that adds something (the rule of `hideNotCounted=true`,
@@ -411,22 +439,41 @@ export const useStatementStore = defineStore('statement', () => {
    * brought stays, minus what page 1 now carries, so no row shows up twice. The page
    * reached is kept: the next `Load more` asks for the one after it, not for page 2
    * again (cabo 37a).
+   *
+   * It takes over from a load still in flight, whose answer may be older than the write:
+   * it asks for the month and the filters of that load, so it also has to end it. Leaving
+   * `isLoading` on kept the list in «Loading…» for good (roadmap, loose end 57).
    */
   async function refreshQuietly(client?: HttpClient): Promise<void> {
     const run = ++loadRun
     try {
-      const loaded = await getMovements(
+      const loaded = await readMovements(
         monthQuery(month.value, filters.value, 1, hideNoise.value),
         client,
       )
       if (run !== loadRun) return
+      // The month had failed to load: its error goes with the list that has now arrived.
+      if (result.value === null) error.value = null
       result.value = loaded
       page.value = Math.max(page.value, loaded.pagination.page)
       const onPageOne = new Set(loaded.movements.map((row) => row.id))
       extra.value = extra.value.filter((row) => !onPageOne.has(row.id))
-    } catch {
-      // The write did go through; the figures will be right at the next movement.
+    } catch (rejection) {
+      // With a month on screen nothing is said: the write did go through, and the figures
+      // will be right at the next movement. But the load it took over from has no other
+      // answer coming, and what is kept belongs to another month or filter.
+      if (run === loadRun && (isLoading.value || isReloadingAfterFailure)) {
+        result.value = null
+        extra.value = []
+        page.value = 0
+        error.value = toAppError(rejection)
+      }
       return
+    } finally {
+      if (run === loadRun) {
+        isLoading.value = false
+        isReloadingAfterFailure = false
+      }
     }
     // What was just marked is now among the hidden ones: the number has to say so (R7).
     await loadHiddenCount(run, client)
@@ -448,17 +495,16 @@ export const useStatementStore = defineStore('statement', () => {
   /**
    * The only write of this screen: the category of one row, saved as it is chosen (R1).
    * It works the same on a confirmed movement as on a pending one — the body carries
-   * the category and nothing else, so no status can change (R6).
+   * the category and nothing else, so no status can change (R6). It goes by id: the line
+   * of an Undo may have left the list with a category filter on (roadmap, loose end 54).
    */
   async function write(
     id: number,
     categoryId: number | null,
+    previousCategoryId: number | null,
     summary: (updated: Movement) => string,
     client?: HttpClient,
   ): Promise<Movement | null> {
-    const row = rowOf(id)
-    if (!row) return null
-    const previousCategoryId = row.categoryId
     return runWrite(async (): Promise<Movement | null> => {
       try {
         const updated = await setMovementCategory(id, categoryId, client)
@@ -492,14 +538,17 @@ export const useStatementStore = defineStore('statement', () => {
    * when nothing was written (a failure, or another write in flight): the screen asks
    * about the movements with the same text with it (feature 45).
    */
-  function categorize(
+  async function categorize(
     id: number,
     categoryId: number | null,
     client?: HttpClient,
   ): Promise<Movement | null> {
+    const row = rowOf(id)
+    if (!row) return null
     return write(
       id,
       categoryId,
+      row.categoryId,
       // The name comes from the movement the API gave back, which embeds its category;
       // the tree is only the fallback when the answer carries none.
       (updated) =>
@@ -515,7 +564,8 @@ export const useStatementStore = defineStore('statement', () => {
   async function undoLast(client?: HttpClient): Promise<void> {
     const action = lastAction.value
     if (!action) return
-    await write(action.movementId, action.previousCategoryId, () => UNDONE_SUMMARY, client)
+    // The last `null` is the previous category of an action that is dropped right below.
+    await write(action.movementId, action.previousCategoryId, null, () => UNDONE_SUMMARY, client)
     // Nothing is redone: a successful undo leaves no action behind, only its sentence.
     if (actionError.value === null && lastAction.value?.summary === UNDONE_SUMMARY) {
       lastAction.value = null
@@ -589,7 +639,8 @@ export const useStatementStore = defineStore('statement', () => {
       try {
         const { movements } = await setMovementsExcluded(ids, excluded, client)
         for (const updated of movements) adoptUpdated(updated)
-        actionNotice.value = exclusionSummary(ids.length, excluded)
+        const stillOut = movements.map(withLastRead).filter(staysOutUnmarked).length
+        actionNotice.value = exclusionSummary(ids.length, excluded, stillOut)
         lastAction.value = null
         lastExclusion.value = { ids: [...ids], excluded }
         clearSelection()
