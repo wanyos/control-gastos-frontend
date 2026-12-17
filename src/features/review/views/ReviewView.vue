@@ -2,8 +2,10 @@
   <div class="flex flex-col gap-5">
     <header class="flex flex-col gap-2">
       <h1 class="font-display text-lg font-bold tracking-[-0.01em] text-ink-strong">Review</h1>
+      <!-- Never the figures of one filter under the name of another: while the new one
+           loads there are none (roadmap, loose end 65). -->
       <ReviewTotals
-        v-if="store.result"
+        v-if="store.result && store.hasOwnFigures"
         :pagination="store.result.pagination"
         :totals="store.result.totals"
       />

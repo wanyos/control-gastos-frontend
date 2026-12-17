@@ -9,9 +9,11 @@ import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import { parseApplyResult } from '@/features/category-rules/service'
 import { useCategoryRulesStore } from '@/features/category-rules/store'
 import StickyBelowTopBar from '@/shared/components/StickyBelowTopBar.vue'
+import { formatMoney } from '@/shared/money'
 import { SEARCH_DEBOUNCE_MS } from '@/shared/movements'
 
 import ReviewView from '../views/ReviewView.vue'
+import { useReviewStore } from '../store'
 import {
   APPLY_RESULT,
   APPLY_RULES,
@@ -520,6 +522,155 @@ describe('ReviewView', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  it('the Clear filters of a failed list forgets the search still waiting to be sent', async () => {
+    const { router, wrapper } = await mountView('/review?account=99', {
+      movements: (query) =>
+        Promise.resolve(
+          query.has('accountId')
+            ? jsonResponse(NOT_FOUND_BODY, { status: 404 })
+            : jsonResponse(PAGE_OF_THREE),
+        ),
+    })
+    await wrapper.get('[data-test="review-search"] input').setValue('luz')
+
+    await wrapper.get('[data-test="review-error-clear"]').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 20))
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  describe('the figures while another reading is on its way (roadmap, loose end 65)', () => {
+    const INCOME_PAGE = {
+      movements: [INCOME],
+      pagination: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
+      totals: { income: '1200.00', expense: '0.00', net: '1200.00' },
+    }
+    const answerTo = (query: URLSearchParams): Response => {
+      if (query.get('pageSize') === '1') return jsonResponse(COUNT_PAGE)
+      if (query.has('type')) return jsonResponse(INCOME_PAGE)
+      return jsonResponse(query.get('page') === '2' ? PAGE_TWO : PAGE_OF_THREE)
+    }
+
+    /** Answers at once until `hold` is called; from then on every list waits for `release`. */
+    async function mountHeld(url: string) {
+      let held: Array<() => void> | null = null
+      const view = await mountView(url, {
+        movements: (query) => {
+          const waiting = held
+          if (!waiting) return Promise.resolve(answerTo(query))
+          return new Promise((resolve) => {
+            waiting.push(() => resolve(answerTo(query)))
+          })
+        },
+      })
+      return {
+        ...view,
+        hold: () => {
+          held = []
+        },
+        release: async () => {
+          const waiting = held ?? []
+          held = null
+          for (const answer of waiting) answer()
+          await flushPromises()
+        },
+      }
+    }
+    const FIGURES = '[data-test="review-totals"]'
+    const LOADING = '[data-test="review-loading"]'
+
+    it('shows none while another filter loads, and then its own', async () => {
+      const { hold, release, wrapper } = await mountHeld('/review')
+      expect(wrapper.get('[data-test="totals-matches"]').text()).toBe('132 movements')
+
+      hold()
+      await wrapper.get('[data-test="filter-type"] select').setValue('income')
+      await flushPromises()
+
+      expect(wrapper.find(LOADING).exists()).toBe(true)
+      expect(wrapper.find(FIGURES).exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('132 movements')
+
+      await release()
+      expect(wrapper.get('[data-test="totals-matches"]').text()).toBe('1 movement')
+      expect(wrapper.get('[data-test="totals-net"]').text()).toBe(formatMoney('1200.00'))
+    })
+
+    it('shows none when the new filter fails to load', async () => {
+      const { wrapper } = await mountView('/review', {
+        movements: (query) =>
+          query.has('type') ? networkDown() : Promise.resolve(answerTo(query)),
+      })
+
+      await wrapper.get('[data-test="filter-type"] select').setValue('income')
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="review-error"]').exists()).toBe(true)
+      expect(wrapper.find(FIGURES).exists()).toBe(false)
+    })
+
+    it('back on the filter they belong to, they are shown before it answers', async () => {
+      const { hold, router, wrapper } = await mountHeld('/review')
+      hold()
+      await router.push('/review?type=income')
+      await flushPromises()
+      expect(wrapper.find(FIGURES).exists()).toBe(false)
+
+      router.back()
+      await flushPromises()
+
+      expect(wrapper.find(LOADING).exists()).toBe(true)
+      expect(wrapper.get('[data-test="totals-matches"]').text()).toBe('132 movements')
+    })
+
+    it('another page of the same filter keeps them: they cover every page', async () => {
+      const { hold, release, wrapper } = await mountHeld('/review')
+      const before = wrapper.get(FIGURES).text()
+      hold()
+
+      await wrapper.get('[data-test="pager-next"]').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find(LOADING).exists()).toBe(true)
+      expect(wrapper.get(FIGURES).text()).toBe(before)
+
+      await release()
+      expect(wrapper.get('[data-test="pager-position"]').text()).toBe('Page 2 of 2')
+      expect(wrapper.get(FIGURES).text()).toBe(before)
+    })
+
+    it('a reload of the same filter keeps them in sight', async () => {
+      const { hold, wrapper } = await mountHeld('/review?type=income')
+      const before = wrapper.get(FIGURES).text()
+      hold()
+
+      void useReviewStore().load()
+      await flushPromises()
+      expect(wrapper.find(LOADING).exists()).toBe(true)
+      expect(wrapper.get(FIGURES).text()).toBe(before)
+
+      // And the quiet one, after the other movements with the same text were changed.
+      useCategorizeSimilarStore().changedRun++
+      await flushPromises()
+      expect(wrapper.get(FIGURES).text()).toBe(before)
+    })
+
+    it('a quiet reload that takes over from the load of a new filter brings its own', async () => {
+      const { hold, release, wrapper } = await mountHeld('/review')
+      hold()
+      await wrapper.get('[data-test="filter-type"] select').setValue('income')
+      await flushPromises()
+
+      useCategorizeSimilarStore().changedRun++
+      await flushPromises()
+      expect(wrapper.find(FIGURES).exists()).toBe(false)
+
+      await release()
+      expect(wrapper.get('[data-test="totals-matches"]').text()).toBe('1 movement')
+    })
   })
 
   describe('closing everything still pending (2026-10-16)', () => {

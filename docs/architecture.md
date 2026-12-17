@@ -102,6 +102,8 @@ src/
       views/              # ReviewView (ruta /review)
       store.ts            # useReviewStore: filtros, página, datos, categorías y recuento (#15);
                           # selección, acciones y deshacer (#16);
+                          # `hasOwnFigures`: si las cifras leídas son del filtro que se está
+                          # mirando; si no, la cabecera no las enseña (cabo 65, 2026-12-17);
                           # `uncategorizedCount` y `refreshUncategorizedCount`: cuántos
                           # pendientes no tienen categoría, con una petición propia de
                           # `pageSize=1` al abrir la pantalla y tras cada acción (#30);

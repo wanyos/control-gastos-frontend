@@ -76,6 +76,8 @@ export const useReviewStore = defineStore('review', () => {
   const page = ref(1)
   /** Null when never loaded or when the last load failed. */
   const result = ref<MovementPage | null>(null)
+  /** The filters `result` answers to, as `filtersNow` writes them. */
+  const resultFilters = ref<string | null>(null)
   const isLoading = ref(false)
   const error = ref<AppError | null>(null)
   /** A sentence about something the store did on its own, e.g. going back to page 1. */
@@ -110,8 +112,21 @@ export const useReviewStore = defineStore('review', () => {
    */
   const knownDeposits = new Map<number, MovementDeposit | null>()
 
+  /** The filters being looked at now. Without the page: the figures cover all of them. */
+  const filtersNow = computed(() => JSON.stringify(toQuery(filters.value, 1)))
+
+  /**
+   * The figures may be painted: they belong to the filters being looked at. `result` keeps
+   * the previous reading while another one loads, and its figures would be read under the
+   * name of the new one (roadmap, loose end 65).
+   */
+  const hasOwnFigures = computed(
+    () => result.value !== null && resultFilters.value === filtersNow.value,
+  )
+
   function adoptPage(loaded: MovementPage): void {
     result.value = loaded
+    resultFilters.value = filtersNow.value
     for (const movement of loaded.movements) {
       if (movement.deposit !== undefined) knownDeposits.set(movement.id, movement.deposit)
     }
@@ -549,6 +564,7 @@ export const useReviewStore = defineStore('review', () => {
     filters,
     page,
     result,
+    hasOwnFigures,
     isLoading,
     error,
     notice,

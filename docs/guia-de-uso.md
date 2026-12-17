@@ -1146,6 +1146,11 @@ uno en uno o varios a la vez. Lo confirmado sale de esta lista.
    las cifras **deben** ajustarse cada vez.
    -- ok
 
+   **Desde el 2026-12-17**, mientras carga otro filtro, los cuatro datos de
+   arriba no se ven: antes seguían un momento los del filtro anterior. Al pasar
+   de página con el mismo filtro siguen a la vista, porque cuentan todas las
+   páginas.
+
 8. Recarga la página con filtros puestos. **Deben seguir puestos**: van en la
    dirección.
    -- ok

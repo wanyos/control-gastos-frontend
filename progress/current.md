@@ -3,7 +3,7 @@
 > Este archivo se vacía al cerrar cada sesión y se mueve a `history.md`.
 > Mientras trabajas, **mantenlo actualizado en tiempo real**, no al final.
 
-- **Feature en curso:** ninguna. Los cabos 60 y 64 (`minor-fixes-2026-12-17`), arreglados y aprobados el 2026-12-17. En curso, los cabos 65 y 67 (informes `review-figures-2026-12-17`), pedidos por el humano ese día.
+- **Feature en curso:** ninguna. Los cabos 60 y 64 (`minor-fixes-2026-12-17`), arreglados y aprobados el 2026-12-17. También los cabos 65 y 67 (`review-figures-2026-12-17`).
 - **Nivel de consumo:** medio (todos los subagentes en `opus`).
 
 Lo que sigue vivo está en `docs/roadmap.md` (tabla «Cabos sueltos con dueño») y, para las

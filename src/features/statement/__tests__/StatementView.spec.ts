@@ -2045,6 +2045,21 @@ describe('StatementView', () => {
     })
   })
 
+  it('the Clear filters of a failed list forgets the search still waiting to be sent', async () => {
+    const notFound = { statusCode: 404, code: 'NOT_FOUND', message: 'No existe la cuenta 77' }
+    const { router, wrapper } = await mountView('/movements?month=2026-03&account=77', {
+      movements: (query) =>
+        query.has('accountId') ? json(notFound, 404)() : json(EMPTY_MONTH_PAGE)(),
+    })
+    await wrapper.get('[data-test="statement-search"] input').setValue('luz')
+
+    await wrapper.get('[data-test="statement-error-clear"]').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 20))
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({ month: '2026-03' })
+  })
+
   it('the Clear filters of an empty list forgets the search still waiting to be sent', async () => {
     const { router, wrapper } = await mountView('/movements?month=2026-03&uncategorized=true', {
       movements: json(EMPTY_MONTH_PAGE),
