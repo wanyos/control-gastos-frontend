@@ -196,14 +196,18 @@ src/
                           # guarda cada movimiento leído, para deshacer y contar también lo
                           # que ya no está en la lista;
                           # observa `changedRun` de `categorize-similar` y vuelve a pedir el
-                          # mes sin quitarlo de la pantalla (#45)
+                          # mes sin quitarlo de la pantalla (#45);
+                          # desde la #47 la lista puede ser la búsqueda en todos los meses
+                          # (`filters.allMonths`); `month` se conserva para volver a él
       months.ts           # todo lo puro del mes: rango, salto, URL, agrupación por día y textos
       filters.ts          # los cuatro filtros ↔ querystring de la API y de la URL (#20);
                           # el interruptor `hideNoise` (`hide=true` en la URL,
                           # `hideNotCounted=true` en la API desde el 2026-11-06; antes
                           # `excluded=none` y `transfer=none`), `hiddenCountQuery`,
                           # `hiddenCountLine` y `nothingLeftLine` (#23); `nothingShownLine`,
-                          # la frase de la lista vacía mientras no se sabe por qué (#29)
+                          # la frase de la lista vacía mientras no se sabe por qué (#29);
+                          # `allMonths` (`all=true` en la URL) y `searchesAllMonths`: sin un
+                          # `q` válido no vale, y con él `monthQuery` no manda `from` ni `to` (#47)
       actions.ts          # filtro de categoría, textos del aviso y de los errores, puras (#21)
       service.ts          # setMovementCategory: PATCH /api/movements/:id con solo `categoryId` (#21);
                           # setMovementsExcluded: PATCH /api/movements con solo ids y
@@ -620,6 +624,22 @@ src/
 > con el alto de la ventana, el navegador la llevaba arriba del todo y ahí seguía al
 > volver la lista. Si la petición del mes también falla, sale el error del mes, como antes.
 > `Review` no lo hacía: su recarga tras un fallo ya era la que no quita la lista.
+>
+> **Tras una escritura que sale bien se vuelven a pedir todas las páginas cargadas, no solo
+> la primera (cabo suelto 61, feature #47).** Una línea que vuelve o se va mueve a las demás
+> de página, y con la página 1 sola se perdía la del borde. `refreshQuietly` pide primero la
+> 1, que dice cuántas quedan (el backend rechaza una página que no existe), y luego el
+> resto; un `Load more` pulsado mientras tanto espera a que acabe. Y toda lectura que
+> empieza da por perdida la respuesta de un `Load more` en vuelo y suelta su botón
+> (`startRead`, cabo suelto 48).
+>
+> **Buscar en todos los meses (feature #47).** La casilla `Search all months` es
+> `filters.allMonths`, un campo más de los filtros de la barra: por eso `Clear filters` la
+> quita y todas las lecturas (la lista, el recuento de lo escondido, `Load more`, las de
+> después de escribir, la de después de importar) la llevan sin saber de ella. Todo el que
+> la mira pasa por `searchesAllMonths`, que pide además un texto válido: nunca sale una
+> petición sin `from`, `to` ni `q`. Los componentes reciben `month: null` en vez del mes, y
+> sus frases dicen `in all months`.
 >
 > **Y desde la feature #21 tiene una dependencia, en el mismo sentido que ya existía:**
 > `statement/views/StatementView.vue` monta `RuleDialog` de `category-rules`, igual que

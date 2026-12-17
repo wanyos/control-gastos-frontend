@@ -108,9 +108,14 @@ export type WriteGesture = 'category' | 'exclusion'
  * painted: it comes in Spanish and names ids (R14). A 400 and a network failure are the
  * only two cases where nothing was written for sure (the contract is all or nothing);
  * the rest may have gone through, so the month is reloaded instead of claiming that
- * nothing happened (R15).
+ * nothing happened (R15). Searching in all months there is no month to name (feature 47).
  */
-export function writeErrorMessage(error: AppError, gesture: WriteGesture = 'category'): string {
+export function writeErrorMessage(
+  error: AppError,
+  gesture: WriteGesture = 'category',
+  allMonths = false,
+): string {
+  const reloading = allMonths ? 'Reloading the list' : 'Reloading the month'
   if (error instanceof ApiError && error.status === 400) {
     return gesture === 'exclusion'
       ? 'Nothing changed. The server rejected that change.'
@@ -118,14 +123,14 @@ export function writeErrorMessage(error: AppError, gesture: WriteGesture = 'cate
   }
   if (error instanceof ApiError && error.status === 404) {
     return gesture === 'exclusion'
-      ? 'Nothing changed: one of those movements no longer exists. Reloading the month.'
-      : 'Nothing changed: the movement or the category no longer exists. Reloading the month.'
+      ? `Nothing changed: one of those movements no longer exists. ${reloading}.`
+      : `Nothing changed: the movement or the category no longer exists. ${reloading}.`
   }
   if (error.code === API_NETWORK) {
     return "Couldn't reach the server. Reloading, to be sure of what was written."
   }
   if (error instanceof ValidationError) {
-    return "The server answered, but the reply couldn't be read. Reloading the month to show what really happened."
+    return `The server answered, but the reply couldn't be read. ${reloading} to show what really happened.`
   }
-  return 'Something went wrong. Reloading the month to show what really happened.'
+  return `Something went wrong. ${reloading} to show what really happened.`
 }

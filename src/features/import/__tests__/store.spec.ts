@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { investmentGains } from '@/features/investments/__tests__/fixtures'
 import { useInvestmentsStore } from '@/features/investments/store'
@@ -10,6 +11,7 @@ import { accountLastImports, coherentNetWorth } from '@/features/net-worth/__tes
 import { useNetWorthStore } from '@/features/net-worth/store'
 import { useOverviewStore } from '@/features/overview/store'
 import { useReviewStore } from '@/features/review/store'
+import StatementView from '@/features/statement/views/StatementView.vue'
 import { useTransfersStore } from '@/features/transfers/store'
 import { ApiError, ValidationError } from '@/shared/errors'
 
@@ -540,6 +542,41 @@ describe('what an import asks for again on the screen in front of the user (2026
 
     expect(api.count(GET_MOVEMENTS)).toBe(1)
     expect(useReviewStore().result).toBeNull()
+  })
+
+  it('keeps the search of all months on Movements after an import (feature 47)', async () => {
+    const api = mockApi({
+      pending: json(PENDING_TWO),
+      import: json(FULL_REPORT),
+      movements: json(PENDING_COUNT_PAGE),
+    })
+    /** The reads of the list: the number next to `Review` asks for a single row. */
+    const listQueries = () =>
+      api.spy.mock.calls
+        .map(([input]) => new URL(String(input)))
+        .filter((url) => url.pathname === '/api/movements')
+        .filter((url) => url.searchParams.get('pageSize') === '200')
+        .map((url) => url.searchParams.toString())
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/movements', component: StatementView }],
+    })
+    await router.push('/movements?month=2026-03&q=gimnasio&all=true')
+    const wrapper = mount(StatementView, { global: { plugins: [router] } })
+    await flushPromises()
+    expect(listQueries()).toEqual(['q=gimnasio&page=1&pageSize=200'])
+    const store = useImportStore()
+    await atConfirm(store)
+
+    await store.start()
+    await flushPromises()
+
+    // Asked for again, with the text and without `from` nor `to`; and the box stays ticked.
+    expect(listQueries()).toEqual(Array(2).fill('q=gimnasio&page=1&pageSize=200'))
+    const box = wrapper.get<HTMLInputElement>('[data-test="filter-all-months"] input')
+    expect(box.element.checked).toBe(true)
+    expect(wrapper.find('[data-test="statement-nav"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 })
 

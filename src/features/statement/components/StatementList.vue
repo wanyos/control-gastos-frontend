@@ -44,6 +44,7 @@
             :busy="busy"
             :selectable="selectable"
             :selected="selectedIds.includes(movement.id)"
+            :all-months="month === null"
             @edit="emit('edit', movement.id)"
             @toggle="emit('toggle', movement.id)"
             @categorize="(categoryId) => emit('categorize', movement.id, categoryId)"
@@ -91,15 +92,16 @@ import BaseButton from '@/shared/components/BaseButton.vue'
 import BaseCard from '@/shared/components/BaseCard.vue'
 
 import { noMatchesLine, nothingLeftLine, nothingShownLine } from '../filters'
+import type { ShownMonth } from '../filters'
 import { emptyMonthLine, showingLine } from '../months'
-import type { MonthKey } from '../months'
 import type { Category, DayGroup, Movement, Pagination } from '../types'
 
 import StatementRow from './StatementRow.vue'
 
 const props = withDefaults(
   defineProps<{
-    month: MonthKey
+    /** Null when the search looks at every month (feature 47). */
+    month: ShownMonth
     days: DayGroup[]
     pagination: Pagination
     /** Rows on screen right now, first page plus whatever `Load more` added. */
@@ -174,7 +176,10 @@ const offersEverything = computed(
 const emptyLine = computed(() => {
   if (props.emptyState === 'unknown') return nothingShownLine(props.month)
   if (props.emptyState === 'nothingLeft') return nothingLeftLine(props.month, props.filtered)
-  return isFiltered.value ? noMatchesLine(props.month) : emptyMonthLine(props.month)
+  // A search in all months is always a filter: without a month there is no empty one.
+  return isFiltered.value || props.month === null
+    ? noMatchesLine(props.month)
+    : emptyMonthLine(props.month)
 })
 
 const emptyTest = computed(() => {

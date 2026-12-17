@@ -21,12 +21,16 @@ import {
   EXPENSE,
   EXPENSE_SAME_DAY,
   FOOD,
+  GYM_HISTORY,
+  GYM_SEPTEMBER,
   SALARY,
   asPatchAnswer,
   INCOME,
   bulkResult,
   excluded,
+  fakeHistory,
   fakeMonth,
+  manyMatches,
   movement as rawMovement,
   GROCERIES,
   NOT_FOUND_BODY,
@@ -62,6 +66,9 @@ const CONFLICT_BODY = {
   code: 'CONFLICT',
   message: 'Otra escritura llegó antes durante la transacción. No se escribe nada.',
 }
+
+/** Every row of `manyMatches` in one list, whatever its month (feature 47). */
+const ANY_MONTH = { allMonths: true, q: 'gimnasio' }
 
 describe('useStatementStore', () => {
   beforeEach(() => {
@@ -269,7 +276,11 @@ describe('useStatementStore', () => {
       store.toggleSelected(10)
 
       await store.setExcluded(true)
-      expect(api.queries().at(-1)).toBe('from=2026-09-01&to=2026-09-30&page=1&pageSize=200')
+      // Both pages on screen are read again (loose end 61), never one after them.
+      expect(api.queries().slice(-2)).toEqual([
+        'from=2026-09-01&to=2026-09-30&page=1&pageSize=200',
+        'from=2026-09-01&to=2026-09-30&page=2&pageSize=200',
+      ])
       await store.loadMore()
 
       const ids = store.shownMovements.map((row) => row.id)
@@ -2197,5 +2208,226 @@ describe('useStatementStore', () => {
 
     expect(store.error).toBeNull()
     expect(store.shown).toBe(5)
+  })
+
+  // ─── Feature 47 ────────────────────────────────────────────────────────────
+
+  describe('searching in all months (feature 47)', () => {
+    it('keeps the other filters when searching all months', async () => {
+      const gym = { ...EMPTY_FILTERS, ...ANY_MONTH }
+      const api = mockApi(
+        fakeHistory([...GYM_HISTORY, changed(GYM_SEPTEMBER, { id: 94, excludedFromTotals: true })]),
+      )
+      const store = useStatementStore()
+      const seen = () => store.shownMovements.map((row) => row.id)
+
+      await store.show('2026-09', gym)
+      expect(seen()).toEqual([94, 91, 92, 93])
+      await store.applyFilters({ ...gym, accountId: 2 })
+      expect(seen()).toEqual([93])
+      await store.applyFilters({ ...gym, categoryId: 1 })
+      expect(seen()).toEqual([92])
+      await store.show('2026-09', { ...gym, uncategorized: true }, true)
+      expect(seen()).toEqual([91, 93])
+      expect(store.hiddenCount).toBe(1)
+
+      expect(api.queries()).toEqual([
+        'q=gimnasio&page=1&pageSize=200',
+        'accountId=2&q=gimnasio&page=1&pageSize=200',
+        'categoryId=1&q=gimnasio&page=1&pageSize=200',
+        'uncategorized=true&q=gimnasio&hideNotCounted=true&page=1&pageSize=200',
+        'uncategorized=true&q=gimnasio&page=1&pageSize=1',
+      ])
+    })
+
+    it('loads more matches of all months', async () => {
+      const api = mockApi(fakeHistory(manyMatches(250)))
+      const store = useStatementStore()
+      await store.show('2026-09', { ...EMPTY_FILTERS, ...ANY_MONTH })
+      expect(store.shown).toBe(200)
+      expect(store.hasMore).toBe(true)
+
+      await store.loadMore()
+
+      expect(api.queries()).toEqual([
+        'q=gimnasio&page=1&pageSize=200',
+        'q=gimnasio&page=2&pageSize=200',
+      ])
+      expect(store.shown).toBe(250)
+      expect(store.days).toHaveLength(250)
+      expect(store.hasMore).toBe(false)
+      expect(store.result?.totals).toEqual(TOTALS)
+    })
+
+    it.each([
+      ['the month', { ...EMPTY_FILTERS, q: 'gimnasio' }, { ...EMPTY_FILTERS, ...ANY_MONTH }, 3],
+      ['all months', { ...EMPTY_FILTERS, ...ANY_MONTH }, { ...EMPTY_FILTERS, q: 'gimnasio' }, 1],
+    ])('drops a late answer of %s', async (_label, old, next, rows) => {
+      const history = fakeHistory(GYM_HISTORY)
+      const slow = deferred()
+      let reads = 0
+      let late = new URLSearchParams()
+      mockApi({
+        movements: (query) => {
+          reads += 1
+          if (reads > 1) return history.movements(query)
+          late = query
+          return slow.answer()
+        },
+      })
+      const store = useStatementStore()
+
+      const stale = store.show('2026-09', old)
+      await store.show('2026-09', next)
+      slow.resolve(await history.movements(late))
+      await stale
+
+      expect(store.shown).toBe(rows)
+      expect(store.filters).toEqual(next)
+    })
+
+    it('the reads after a rule, other lines changed or a failed write stay on all months', async () => {
+      const api = mockApi({
+        ...fakeHistory(GYM_HISTORY),
+        patch: json(CONFLICT_BODY, 409),
+        createRule: json(CREATED_RULE, 201),
+      })
+      const store = useStatementStore()
+      await store.show('2026-09', { ...EMPTY_FILTERS, ...ANY_MONTH })
+
+      await useCategoryRulesStore().create({ matchText: 'gimnasio norte', categoryId: 2 })
+      await flushPromises()
+      useCategorizeSimilarStore().changedRun += 1
+      await flushPromises()
+      await store.categorize(93, 2)
+
+      expect(api.queries()).toEqual(Array(4).fill('q=gimnasio&page=1&pageSize=200'))
+      expect(store.shown).toBe(3)
+      expect(store.actionMessage).toBe(
+        'Something went wrong. Reloading the list to show what really happened.',
+      )
+    })
+  })
+
+  // ─── Roadmap, loose end 61 ─────────────────────────────────────────────────
+
+  describe('a write with several pages loaded (cabo 61)', () => {
+    /** `count` uncategorized rows, seen with `Uncategorized` on and `pages` pages brought. */
+    const loaded = async (count: number, pages: number) => {
+      mockApi(fakeHistory(manyMatches(count)))
+      const store = useStatementStore()
+      await store.show('2026-09', { ...EMPTY_FILTERS, uncategorized: true, ...ANY_MONTH })
+      for (let page = 2; page <= pages; page += 1) await store.loadMore()
+      return { store }
+    }
+    const ids = (store: ReturnType<typeof useStatementStore>) =>
+      store.shownMovements.map((row) => row.id)
+    const firstIds = (count: number) => Array.from({ length: count }, (_, i) => 1000 + i)
+
+    it('keeps every loaded row after an undo with several pages', async () => {
+      const { store } = await loaded(250, 2)
+      expect(ids(store)).toEqual(firstIds(250))
+
+      await store.categorize(1005, 2)
+      expect(ids(store)).toEqual(firstIds(250).filter((id) => id !== 1005))
+      await store.undo()
+
+      // Before, 1200 was gone: the row that went from the first page to the second one.
+      expect(ids(store)).toEqual(firstIds(250))
+      expect(store.hasMore).toBe(false)
+    })
+
+    it('keeps them too when the last page had a single row', async () => {
+      const { store } = await loaded(201, 2)
+
+      await store.categorize(1005, 2)
+      // Only one page is left: the second one is not asked for, the backend refuses it.
+      expect(store.result?.pagination.total).toBe(200)
+      expect(store.shown).toBe(200)
+      expect(store.hasMore).toBe(false)
+      await store.undo()
+
+      expect(ids(store)).toEqual(firstIds(201))
+    })
+
+    it('the next Load more skips no row after a write that took one off', async () => {
+      const { store } = await loaded(450, 2)
+      await store.categorize(1005, 2)
+
+      await store.loadMore()
+
+      expect(ids(store)).toEqual(firstIds(450).filter((id) => id !== 1005))
+    })
+
+    it('a Load more pressed during the read after the write waits for it and loses no row', async () => {
+      const history = fakeHistory(manyMatches(450))
+      const slow = deferred()
+      let held = false
+      const api = mockApi({
+        ...history,
+        movements: (query) =>
+          held && query.get('page') === '1' ? slow.answer() : history.movements(query),
+      })
+      const store = useStatementStore()
+      await store.show('2026-09', { ...EMPTY_FILTERS, uncategorized: true, ...ANY_MONTH })
+      await store.loadMore()
+      held = true
+
+      const write = store.categorize(1005, 2)
+      await flushPromises()
+      const more = store.loadMore()
+      await flushPromises()
+      expect(store.isLoadingMore).toBe(true)
+      expect(api.queries().some((query) => query.includes('page=3&'))).toBe(false)
+      held = false
+      slow.resolve(
+        await history.movements(
+          new URLSearchParams('q=gimnasio&uncategorized=true&page=1&pageSize=200'),
+        ),
+      )
+      await Promise.all([write, more])
+
+      expect(ids(store)).toEqual(firstIds(450).filter((id) => id !== 1005))
+      expect(store.isLoadingMore).toBe(false)
+      expect(store.hasMore).toBe(false)
+    })
+  })
+
+  // ─── Roadmap, loose end 48 ─────────────────────────────────────────────────
+
+  describe('Load more crossed by another request (cabo 48)', () => {
+    type Store = ReturnType<typeof useStatementStore>
+
+    it.each<[string, (store: Store) => Promise<unknown>, boolean]>([
+      ['another filter', (store) => store.applyFilters({ ...EMPTY_FILTERS, ...ANY_MONTH }), false],
+      ['a write that goes well', (store) => store.categorize(1005, 2), false],
+      ['a write that fails', (store) => store.categorize(1005, 2), true],
+    ])('load more answers again after a crossed request: %s', async (_label, cross, fails) => {
+      const history = fakeHistory(manyMatches(450))
+      const slow = deferred()
+      let held = true
+      mockApi({
+        ...history,
+        movements: (query) =>
+          held && query.get('page') === '2' ? slow.answer() : history.movements(query),
+        ...(fails ? { patch: json(CONFLICT_BODY, 409) } : {}),
+      })
+      const store = useStatementStore()
+      await store.show('2026-09', { ...EMPTY_FILTERS, uncategorized: true, ...ANY_MONTH })
+
+      const crossed = store.loadMore()
+      await cross(store)
+      held = false
+      slow.resolve(await history.movements(new URLSearchParams('page=2&pageSize=200')))
+      await crossed
+
+      expect(store.isLoadingMore).toBe(false)
+      // The late page belonged to the previous read: it is not added.
+      expect(store.page).toBe(1)
+      expect(store.hasMore).toBe(true)
+      await store.loadMore()
+      expect(store.page).toBe(2)
+      expect(store.shown).toBe(400)
+    })
   })
 })

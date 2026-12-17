@@ -29,15 +29,18 @@ import type { MovementQuery } from './types'
 export type HideNoise = boolean
 
 /**
- * The four controls of the bar, and nothing else: no type (the sign of the amount
- * already says it), no status (the statement shows pending and confirmed alike) and
- * no date range (the month rules) — decisions.md 🔴 1.
+ * The controls of the bar, and nothing else: no type (the sign of the amount already
+ * says it), no status (the statement shows pending and confirmed alike) and no date range
+ * (the month rules) — decisions.md 🔴 1. Since feature 47, `allMonths` is the checkbox
+ * next to the search: it only means something with a `q` that travels, so everyone reads
+ * it through `searchesAllMonths`.
  */
 export interface StatementFilters {
   accountId: number | null
   categoryId: number | null
   uncategorized: boolean
   q: string
+  allMonths: boolean
 }
 
 /** Entering the statement shows the whole month: `uncategorized` starts off (🔴 5). */
@@ -46,6 +49,15 @@ export const EMPTY_FILTERS: StatementFilters = {
   categoryId: null,
   uncategorized: false,
   q: '',
+  allMonths: false,
+}
+
+/**
+ * True when the search looks at every month (feature 47). Never without a valid text: the
+ * whole history is not a list this screen shows.
+ */
+export function searchesAllMonths(filters: StatementFilters): boolean {
+  return filters.allMonths && searchTerm(filters.q).value !== undefined
 }
 
 /** True when something narrows the month. A `q` too short to travel does not count. */
@@ -62,7 +74,8 @@ export function hasActiveFilters(filters: StatementFilters): boolean {
  * The exact query this screen asks for: the whole month AND the active filters, in one
  * request, so `totals` and `pagination.total` come back computed over what is on
  * screen (R1, R4). No `status`, so pending and confirmed both come back.
- * `uncategorized` wins over `categoryId`: sending both is a 400 (R9).
+ * `uncategorized` wins over `categoryId`: sending both is a 400 (R9). Searching in all
+ * months, the same query without `from` nor `to` (feature 47).
  */
 export function monthQuery(
   month: MonthKey,
@@ -70,8 +83,8 @@ export function monthQuery(
   page = 1,
   hideNoise: HideNoise = false,
 ): MovementQuery {
-  const { from, to } = monthRange(month)
-  const query: MovementQuery = { from, to, page, pageSize: STATEMENT_PAGE_SIZE }
+  const range = searchesAllMonths(filters) ? {} : monthRange(month)
+  const query: MovementQuery = { ...range, page, pageSize: STATEMENT_PAGE_SIZE }
 
   // One switch, one parameter, in the same request as the filters. Until 2026-11-06 it
   // sent `excluded=none&transfer=none`, which also hid a marked or paired deposit
@@ -106,7 +119,8 @@ export function hiddenCountQuery(month: MonthKey, filters: StatementFilters): Mo
  * review queue already uses, so two URLs of the same app read alike (R8). No page
  * key: the statement does not paginate, it has `Load more`. The switch writes
  * `hide=true` with the shape `uncategorized=true` already has, and nothing when it is
- * off: an URL with no `hide` shows the whole month (R1, R4).
+ * off: an URL with no `hide` shows the whole month (R1, R4). `all=true` has that same
+ * shape, and the month stays next to it: it is the one to go back to (feature 47).
  */
 export function toRouteQuery(
   month: MonthKey,
@@ -124,6 +138,7 @@ export function toRouteQuery(
     query.category = String(filters.categoryId)
   }
   if (filters.q.trim() !== '') query.q = filters.q.trim()
+  if (searchesAllMonths(filters)) query.all = 'true'
 
   return query
 }
@@ -140,7 +155,8 @@ export function fromRouteQuery(
 ): { month: MonthKey; filters: StatementFilters; hideNoise: HideNoise } {
   const uncategorized = firstQueryValue(query.uncategorized) === 'true'
   const category = positiveIntegerQuery(query.category)
-  const q = firstQueryValue(query.q) ?? ''
+  const raw = firstQueryValue(query.q) ?? ''
+  const q = raw.length > SEARCH_MAX ? '' : raw
 
   return {
     month: monthFromRouteQuery(query, now),
@@ -151,10 +167,18 @@ export function fromRouteQuery(
       accountId: positiveIntegerQuery(query.account) ?? null,
       categoryId: uncategorized ? null : (category ?? null),
       uncategorized,
-      q: q.length > SEARCH_MAX ? '' : q,
+      q,
+      // Like `hide`, only the literal `true`; and ignored with no text to search.
+      allMonths: firstQueryValue(query.all) === 'true' && searchTerm(q).value !== undefined,
     },
   }
 }
+
+/** Where the sentences below look: a month, or null when the search looks at all of them. */
+export type ShownMonth = MonthKey | null
+
+const placeName = (month: ShownMonth): string =>
+  month === null ? 'all months' : formatMonthLabel(month)
 
 /** The API's own count of the filtered month, in singular or plural. */
 const countLine = (total: number): string =>
@@ -169,10 +193,10 @@ const countLine = (total: number): string =>
 export function filterScopeLine(
   filters: StatementFilters,
   total: number,
-  month: MonthKey,
+  month: ShownMonth,
   names: { account?: string; category?: string } = {},
 ): string {
-  const parts = [`${countLine(total)} in ${formatMonthLabel(month)}`]
+  const parts = [`${countLine(total)} in ${placeName(month)}`]
 
   if (filters.uncategorized) {
     parts.push('Uncategorized')
@@ -189,8 +213,8 @@ export function filterScopeLine(
 }
 
 /** Nothing matched, which is not the same as an empty month (R13). */
-export function noMatchesLine(month: MonthKey): string {
-  return `No movements match these filters in ${formatMonthLabel(month)}.`
+export function noMatchesLine(month: ShownMonth): string {
+  return `No movements match these filters in ${placeName(month)}.`
 }
 
 /**
@@ -209,14 +233,14 @@ export function hiddenCountLine(hidden: number): string {
  * because the switch took it away. The sentence names BOTH possible causes, because
  * either one alone would point at the wrong gesture (R12).
  */
-export function nothingLeftLine(month: MonthKey, hasFilters: boolean): string {
-  const label = formatMonthLabel(month)
+export function nothingLeftLine(month: ShownMonth, hasFilters: boolean): string {
+  const label = placeName(month)
   return hasFilters
     ? `Nothing left to show in ${label}: what these filters match is hidden.`
     : `Nothing left to show in ${label}: everything in this month is hidden.`
 }
 
 /** Nothing on screen with the checkbox on, and no way yet to know why (feature 29, R14). */
-export function nothingShownLine(month: MonthKey): string {
-  return `Nothing to show in ${formatMonthLabel(month)} while "Hide what does not count" is ticked.`
+export function nothingShownLine(month: ShownMonth): string {
+  return `Nothing to show in ${placeName(month)} while "Hide what does not count" is ticked.`
 }

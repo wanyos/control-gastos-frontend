@@ -46,8 +46,8 @@
         <span
           v-if="isPurchase"
           class="font-semibold"
-          :title="PURCHASE_HINT"
-          :aria-label="PURCHASE_HINT"
+          :title="purchaseHint(figures)"
+          :aria-label="purchaseHint(figures)"
           data-test="statement-row-purchase"
         >
           {{ PURCHASE_LABEL }}
@@ -58,8 +58,8 @@
           v-if="ownershipText !== null"
           class="font-semibold"
           :class="isDoubtfulOwn ? 'text-warning' : 'text-ink-muted'"
-          :title="isDoubtfulOwn ? undefined : OWN_MONEY_HINT"
-          :aria-label="isDoubtfulOwn ? undefined : OWN_MONEY_HINT"
+          :title="isDoubtfulOwn ? undefined : ownMoneyHint(figures)"
+          :aria-label="isDoubtfulOwn ? undefined : ownMoneyHint(figures)"
           data-test="statement-row-ownership"
         >
           {{ ownershipText }}
@@ -67,8 +67,8 @@
         <span
           v-if="!isDeposit && movement.transferId"
           class="font-semibold"
-          :title="TRANSFER_HINT"
-          :aria-label="TRANSFER_HINT"
+          :title="transferHint"
+          :aria-label="transferHint"
           data-test="statement-row-transfer"
         >
           Transfer
@@ -76,8 +76,8 @@
         <span
           v-if="!isDeposit && movement.excludedFromTotals"
           class="font-semibold"
-          :title="EXCLUDED_HINT"
-          :aria-label="EXCLUDED_HINT"
+          :title="excludedHint"
+          :aria-label="excludedHint"
           data-test="statement-row-excluded"
         >
           Not counted
@@ -175,12 +175,12 @@ import { countedLine, depositCountsNothing, depositLine } from '@/shared/deposit
 import { formatMoney } from '@/shared/money'
 import { closingSourceLine } from '@/shared/movements'
 import {
-  OWN_MONEY_HINT,
   isBetweenOwnAccounts,
   isDoubtfulOwnership,
+  ownMoneyHint,
   ownershipLine,
 } from '@/shared/ownership'
-import { PURCHASE_HINT, PURCHASE_LABEL, isInvestmentPurchase } from '@/shared/purchases'
+import { PURCHASE_LABEL, isInvestmentPurchase, purchaseHint } from '@/shared/purchases'
 
 import RowCategoryEditor from './RowCategoryEditor.vue'
 import type { Category, Movement } from '../types'
@@ -197,6 +197,8 @@ const props = defineProps<{
   selectable?: boolean
   /** Feature 22: this row is ticked. */
   selected?: boolean
+  /** Feature 47: the search looks at every month, so the hints name none. */
+  allMonths?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -210,15 +212,18 @@ const emit = defineEmits<{
 /** Why a neutral badge is not a button (R5). */
 const NEUTRAL_HINT = "Neutral movements can't be categorized"
 
+/** The figures the hints talk about: the ones on screen (feature 47). */
+const figures = computed(() => (props.allMonths ? 'these figures' : "this month's figures"))
+
 /** Why this row is in the list but out of the three figures (feature 22, R8). */
-const EXCLUDED_HINT = "Not counted in this month's figures"
+const excludedHint = computed(() => `Not counted in ${figures.value}`)
 const CHANGE_HINT = 'Change category'
 
 /** A neutral movement accepts no category: the contract answers 400 (R5). */
 const canCategorize = computed(() => props.movement.type !== 'neutral')
 
 /** Why a paired transfer is visible here but missing from the month's figures (R10). */
-const TRANSFER_HINT = "Paired transfer: not counted in this month's figures"
+const transferHint = computed(() => `Paired transfer: not counted in ${figures.value}`)
 
 /** A deposit movement: what it counts is its `deposit`, never the mark (feature 31). */
 const isDeposit = computed(() => props.movement.deposit != null)

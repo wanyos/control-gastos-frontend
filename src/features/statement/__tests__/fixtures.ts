@@ -822,3 +822,119 @@ export const SIMILAR_CAFETERIA = {
     }),
   ],
 }
+
+// ─── Feature 47: searching in every month ──────────────────────────────────
+
+/** `bookingDate` DESC, then `daySequence` DESC, then `id` DESC, as the contract says. */
+const newestFirst = (a: Record<string, unknown>, b: Record<string, unknown>): number =>
+  String(b.bookingDate).localeCompare(String(a.bookingDate)) ||
+  Number(b.daySequence) - Number(a.daySequence) ||
+  Number(b.id) - Number(a.id)
+
+/**
+ * A backend with state for the whole history: it applies the filters of the contract, its
+ * order and its pages, and keeps what the two PATCHes write. `totals` is made up and does
+ * not add up with the rows on purpose: the screen must paint it as it comes.
+ */
+export function fakeHistory(seed: readonly Record<string, unknown>[]) {
+  const rows = new Map(seed.map((row) => [row.id as number, { ...row }]))
+  const matches = (query: URLSearchParams) =>
+    [...rows.values()]
+      .filter((row) => {
+        const day = String(row.bookingDate)
+        const text = String(row.description).toLowerCase()
+        return (
+          day >= (query.get('from') ?? '') &&
+          day <= (query.get('to') ?? '9999') &&
+          text.includes((query.get('q') ?? '').toLowerCase()) &&
+          (query.get('accountId') ?? String(row.accountId)) === String(row.accountId) &&
+          (query.get('categoryId') ?? String(row.categoryId)) === String(row.categoryId) &&
+          (query.get('uncategorized') !== 'true' || row.categoryId === null) &&
+          (query.get('hideNotCounted') !== 'true' ||
+            (row.excludedFromTotals !== true && row.transferId === null))
+        )
+      })
+      .sort(newestFirst)
+  const write = (id: number, patch: Record<string, unknown>) => {
+    const row = changed(rows.get(id) ?? {}, patch)
+    rows.set(id, row)
+    return asPatchAnswer(row)
+  }
+
+  return {
+    rows,
+    movements: (query: URLSearchParams): Promise<Response> => {
+      const found = matches(query)
+      const page = Number(query.get('page'))
+      const pageSize = Number(query.get('pageSize'))
+      // The real backend refuses a page past the last one, it does not answer an empty one.
+      if (page > 1 && page > Math.ceil(found.length / pageSize)) {
+        return json(VALIDATION_ERROR_BODY, 400)()
+      }
+      return json({
+        movements: found.slice((page - 1) * pageSize, page * pageSize),
+        pagination: {
+          page,
+          pageSize,
+          total: found.length,
+          totalPages: Math.ceil(found.length / pageSize),
+        },
+        totals: TOTALS,
+      })()
+    },
+    patch: (id: number, body: unknown): Promise<Response> => {
+      const { categoryId } = body as { categoryId: number | null }
+      const category = [FOOD, SALARY, GROCERIES].find((one) => one.id === categoryId) ?? null
+      return json(write(id, { categoryId, category }))()
+    },
+    bulkPatch: (body: unknown): Promise<Response> => {
+      const { ids, excludedFromTotals } = body as { ids: number[]; excludedFromTotals: boolean }
+      return json(bulkResult(ids.map((id) => write(id, { excludedFromTotals }))))()
+    },
+  }
+}
+
+/** `count` uncategorized expenses with the same words, one a day back from 2026-09-30. */
+export const manyMatches = (count: number): Record<string, unknown>[] =>
+  Array.from({ length: count }, (_, i) => {
+    const day = new Date(Date.UTC(2026, 8, 30 - i)).toISOString().slice(0, 10)
+    return movement({
+      id: 1000 + i,
+      type: 'expense',
+      bookingDate: day,
+      valueDate: day,
+      amount: '23.47',
+      description: `RECIBO GIMNASIO ${1000 + i}`,
+    })
+  })
+
+/** Three movements that contain `gimnasio`, one per month and over two years, and one not. */
+export const GYM_SEPTEMBER = movement({
+  id: 91,
+  type: 'expense',
+  bookingDate: '2026-09-03',
+  valueDate: '2026-09-03',
+  amount: '31.90',
+  description: 'RECIBO GIMNASIO NORTE',
+})
+export const GYM_MARCH = movement({
+  id: 92,
+  type: 'expense',
+  bookingDate: '2026-03-05',
+  valueDate: '2026-03-05',
+  amount: '29.90',
+  description: 'RECIBO GIMNASIO NORTE',
+  categoryId: 1,
+  category: FOOD,
+})
+export const GYM_LAST_YEAR = movement({
+  id: 93,
+  type: 'expense',
+  bookingDate: '2025-11-04',
+  valueDate: '2025-11-04',
+  amount: '27.45',
+  description: 'MATRICULA GIMNASIO NORTE',
+  accountId: 2,
+  account: MYINVESTOR,
+})
+export const GYM_HISTORY = [GYM_SEPTEMBER, GYM_MARCH, GYM_LAST_YEAR, EXPENSE]

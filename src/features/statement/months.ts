@@ -143,7 +143,9 @@ export function emptyMonthLine(month: MonthKey): string {
   return `No movements in ${formatMonthLabel(month)}.`
 }
 
-export function loadingMonthLine(month: MonthKey): string {
+/** Null when the search looks at every month (feature 47). */
+export function loadingMonthLine(month: MonthKey | null): string {
+  if (month === null) return 'Searching in all months…'
   return `Loading ${formatMonthLabel(month)}…`
 }
 
@@ -158,9 +160,14 @@ export interface StatementErrorText {
  * backend's own `message` is never painted: it comes in Spanish and names database
  * ids (R12). A stale URL can still name an account or a category that was deleted —
  * that is a legitimate 404 — and then the way out is dropping the filters, not
- * retrying the same request (feature 20, R10).
+ * retrying the same request (feature 20, R10). `allMonths`: the search looked at every
+ * month, so no sentence may name one (feature 47).
  */
-export function statementErrorMessage(error: AppError, hasFilters = false): StatementErrorText {
+export function statementErrorMessage(
+  error: AppError,
+  hasFilters = false,
+  allMonths = false,
+): StatementErrorText {
   if (error instanceof ApiError && error.status === 404) {
     return { message: 'That account or category no longer exists.', action: 'clear' }
   }
@@ -178,5 +185,10 @@ export function statementErrorMessage(error: AppError, hasFilters = false): Stat
   if (error.code === API_NETWORK) {
     return { message: "Couldn't reach the server.", action: 'retry' }
   }
-  return { message: 'Something went wrong loading this month.', action: 'retry' }
+  return {
+    message: allMonths
+      ? 'Something went wrong searching in all months.'
+      : 'Something went wrong loading this month.',
+    action: 'retry',
+  }
 }

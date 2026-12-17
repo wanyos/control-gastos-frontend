@@ -2949,6 +2949,105 @@
           "comando": "pnpm exec playwright test e2e/last-imports.spec.ts --project=chromium"
         }
       ]
+    },
+    {
+      "id": 47,
+      "name": "search-all-months",
+      "title": "Buscar en todos los meses desde Movements",
+      "sdd": false,
+      "status": "done",
+      "intent": {
+        "que_quiero": "Que el buscador de Movements pueda buscar en todos los meses, no solo en el que se está viendo, con una casilla junto al buscador. Sin marcarla, todo sigue igual.",
+        "por_que": "Idea 9 de ../docs/ideas-de-mejora.md: al buscar «Trade Republic» no le salió nada porque los movimientos eran de otros meses.",
+        "como_se_que_esta_bien": [
+          "Escribo un texto, marco `Search all months` y salen los movimientos de cualquier mes que lo contienen, del más reciente al más antiguo, con su fecha y su año.",
+          "La casilla solo se puede marcar con un texto de 2 letras o más. Si borro el texto, se desmarca y vuelvo al mes en el que estaba. [propuesto por el leader]",
+          "Con la casilla puesta, las cifras de arriba (entra, sale, neto y cuántos) son las de todos los encontrados, y los textos dicen `in all months` en vez del mes. [propuesto por el leader]",
+          "Cuenta, categoría, `Uncategorized` y `Hide what does not count` siguen funcionando, sobre todos los meses. [propuesto por el leader]",
+          "Con la casilla puesta, las flechas y el selector de mes no se ven; al desmarcarla vuelve el mes en el que estaba. [propuesto por el leader]",
+          "Puedo hacer lo mismo con cada línea que en un mes: cambiar la categoría, `Undo`, marcar como que no cuenta. [propuesto por el leader]",
+          "Con más de 200 encontrados, `Load more` trae los siguientes. [propuesto por el leader]",
+          "La búsqueda queda en la dirección: al recargar o volver atrás sigue igual. [propuesto por el leader]",
+          "`Clear filters` también desmarca la casilla. [propuesto por el leader]"
+        ],
+        "que_no_quiero": [
+          "Tocar el backend. [propuesto por el leader]",
+          "Que cambie la búsqueda dentro de un mes.",
+          "Ver todos los meses seguidos sin buscar nada. [propuesto por el leader]",
+          "Datos reales en el repositorio. [propuesto por el leader]"
+        ],
+        "delego_en_agente": [
+          "Los textos exactos en inglés que hoy nombran el mes y con la casilla puesta no pueden nombrarlo."
+        ],
+        "respuestas_del_humano": [
+          "Del 2026-12-17: eligió la opción A, una casilla junto al buscador, frente a buscar siempre en todos los meses.",
+          "Del 2026-12-17: «si aprobado», sobre progress/explorations/search-all-months-borrador.md, que tenía delante resumido en la conversación."
+        ]
+      },
+      "acceptance": [
+        "StatementFilterBar tiene la casilla `Search all months` junto al buscador, deshabilitada mientras el texto no llega a los 2 caracteres que pide `searchTerm`.",
+        "Con la casilla puesta, la lista, los recuentos de lo escondido y `Load more` piden GET /api/movements sin `from` ni `to`, con los mismos `q`, `accountId`, `categoryId`, `uncategorized` y `hideNotCounted` que en un mes. Nunca se pide sin `from`/`to` si no hay un `q` válido, tampoco con una dirección escrita a mano.",
+        "Los días salen del más reciente al más antiguo con su año; las cifras son los `totals` y `pagination.total` del backend, sin sumas en el navegador.",
+        "Ningún texto de la pantalla nombra un mes con la casilla puesta: carga, recuento de filtros, sin resultados, nada que enseñar, figuras de la línea (`this month's figures`) y demás.",
+        "MonthNav no se pinta con la casilla puesta. El mes se conserva en la URL; al quitar la casilla, al borrar el texto o con `Clear filters` se vuelve a él.",
+        "La URL lleva la casilla con la misma forma que `hide=true`; recargar y atrás la conservan; un valor distinto de `true`, o sin `q` válido, se ignora.",
+        "Categorizar, `Undo`, la pregunta de los parecidos (F45), excluir e incluir en totales y la recarga tras aplicar reglas o importar funcionan sobre la lista de todos los meses.",
+        "Una respuesta vieja de un mes no pisa a la de todos los meses ni al revés.",
+        "[añadido por el leader] Cabos 48 y 61 de docs/roadmap.md arreglados: buscando en todos los meses, pasar de 200 resultados deja de ser raro. `Load more` no se queda sin responder en las carreras descritas, y un `Undo` con varias páginas cargadas no quita de la lista otro movimiento.",
+        "Sin la casilla, peticiones, textos y URL idénticos a los de hoy.",
+        "docs/guia-de-uso.md, y docs/architecture.md donde describa la pantalla, al día.",
+        "pnpm type-check, lint, format:check, test:unit, build e ./init.sh en verde."
+      ],
+      "checks": [
+        {
+          "descripcion": "Con la casilla salen los de cualquier mes, del más reciente al más antiguo, con su año.",
+          "comando": "grep -qF \"lists the matches of every month with their year\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"lists the matches of every month with their year\""
+        },
+        {
+          "descripcion": "La casilla solo se puede marcar con 2 letras o más; al borrar el texto se vuelve al mes.",
+          "comando": "grep -qF \"needs a search text and goes back to the month without it\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"needs a search text and goes back to the month without it\""
+        },
+        {
+          "descripcion": "Las cifras son las de todos los encontrados y los textos dicen `in all months`.",
+          "comando": "grep -qF \"shows the figures of every match and names no month\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"shows the figures of every match and names no month\""
+        },
+        {
+          "descripcion": "Cuenta, categoría, Uncategorized y Hide what does not count siguen funcionando.",
+          "comando": "grep -qF \"keeps the other filters when searching all months\" src/features/statement/__tests__/store.spec.ts && pnpm exec vitest run src/features/statement/__tests__/store.spec.ts -t \"keeps the other filters when searching all months\""
+        },
+        {
+          "descripcion": "Las flechas y el selector de mes no se ven; al desmarcar vuelve el mes.",
+          "comando": "grep -qF \"hides the month navigation and brings the month back\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"hides the month navigation and brings the month back\""
+        },
+        {
+          "descripcion": "Cambiar la categoría, Undo y marcar como que no cuenta funcionan igual.",
+          "comando": "grep -qF \"writes and undoes on a line of another month\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"writes and undoes on a line of another month\""
+        },
+        {
+          "descripcion": "Load more trae los siguientes de todos los meses.",
+          "comando": "grep -qF \"loads more matches of all months\" src/features/statement/__tests__/store.spec.ts && pnpm exec vitest run src/features/statement/__tests__/store.spec.ts -t \"loads more matches of all months\""
+        },
+        {
+          "descripcion": "La búsqueda queda en la dirección.",
+          "comando": "grep -qF \"restores the search of all months from the address\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"restores the search of all months from the address\""
+        },
+        {
+          "descripcion": "Clear filters desmarca la casilla.",
+          "comando": "grep -qF \"clears the all months box with the filters\" src/features/statement/__tests__/StatementView.spec.ts && pnpm exec vitest run src/features/statement/__tests__/StatementView.spec.ts -t \"clears the all months box with the filters\""
+        },
+        {
+          "descripcion": "(añadido) Cabo 61: Undo con varias páginas cargadas no pierde otro movimiento.",
+          "comando": "grep -qF \"keeps every loaded row after an undo with several pages\" src/features/statement/__tests__/store.spec.ts && pnpm exec vitest run src/features/statement/__tests__/store.spec.ts -t \"keeps every loaded row after an undo with several pages\""
+        },
+        {
+          "descripcion": "(añadido) Cabo 48: Load more vuelve a responder si algo se cruza mientras espera.",
+          "comando": "grep -qF \"load more answers again after a crossed request\" src/features/statement/__tests__/store.spec.ts && pnpm exec vitest run src/features/statement/__tests__/store.spec.ts -t \"load more answers again after a crossed request\""
+        },
+        {
+          "descripcion": "(añadido) En el navegador: buscar en todos los meses y volver al mes.",
+          "comando": "pnpm exec playwright test e2e/search-all-months.spec.ts --project=chromium"
+        }
+      ]
     }
   ]
 }

@@ -13,6 +13,7 @@ import {
   noMatchesLine,
   nothingLeftLine,
   nothingShownLine,
+  searchesAllMonths,
   toRouteQuery,
 } from '../filters'
 import type { StatementFilters } from '../filters'
@@ -32,6 +33,7 @@ describe('what counts as an active filter (R2, R11)', () => {
       categoryId: null,
       uncategorized: false,
       q: '',
+      allMonths: false,
     })
     expect(hasActiveFilters(EMPTY_FILTERS)).toBe(false)
   })
@@ -368,5 +370,71 @@ describe('the noise switch (feature 23: R1, R2, R4, R5, R7, C5)', () => {
         expect(nothingShownLine('2026-10')).not.toContain(claim)
       }
     })
+  })
+})
+
+describe('searching in all months (feature 47)', () => {
+  const searching = filters({ q: 'gimnasio', allMonths: true })
+
+  it('asks for the same filters without from nor to, also on later pages and in the count', () => {
+    const narrowed = { ...searching, accountId: 8127, uncategorized: true }
+
+    expect(monthQuery('2026-07', narrowed, 2, true)).toEqual({
+      page: 2,
+      pageSize: 200,
+      accountId: 8127,
+      uncategorized: true,
+      q: 'gimnasio',
+      hideNotCounted: true,
+    })
+    expect(hiddenCountQuery('2026-07', narrowed)).toEqual({
+      page: 1,
+      pageSize: 1,
+      accountId: 8127,
+      uncategorized: true,
+      q: 'gimnasio',
+    })
+  })
+
+  it.each(['', 'g', ' g ', 'x'.repeat(101)])('never leaves the month with `%s` as text', (q) => {
+    const narrowed = filters({ q, allMonths: true })
+
+    expect(searchesAllMonths(narrowed)).toBe(false)
+    expect(monthQuery('2026-07', narrowed)).toMatchObject({ from: '2026-07-01', to: '2026-07-31' })
+    expect(toRouteQuery('2026-07', narrowed)).not.toHaveProperty('all')
+  })
+
+  it('travels in the URL as `all=true`, with the month next to it, and comes back', () => {
+    const written = toRouteQuery('2026-07', searching)
+
+    expect(written).toEqual({ month: '2026-07', q: 'gimnasio', all: 'true' })
+    expect(fromRouteQuery(written as Record<string, string>, SEPTEMBER)).toEqual({
+      month: '2026-07',
+      hideNoise: false,
+      filters: searching,
+    })
+  })
+
+  it.each<Record<string, string>>([
+    { all: '1', q: 'gimnasio' },
+    { all: 'TRUE', q: 'gimnasio' },
+    { all: 'true' },
+    { all: 'true', q: 'g' },
+    { all: 'true', q: 'x'.repeat(101) },
+  ])('ignores `all=$all` with another value or without a valid text', (query) => {
+    expect(fromRouteQuery(query, SEPTEMBER).filters.allMonths).toBe(false)
+  })
+
+  it('every sentence says all months', () => {
+    expect(filterScopeLine(searching, 3, null)).toBe(
+      '3 movements match these filters in all months · "gimnasio"',
+    )
+    expect(noMatchesLine(null)).toBe('No movements match these filters in all months.')
+    expect(nothingLeftLine(null, true)).toBe(
+      'Nothing left to show in all months: what these filters match is hidden.',
+    )
+    expect(nothingShownLine(null)).toBe(
+      'Nothing to show in all months while "Hide what does not count" is ticked.',
+    )
   })
 })

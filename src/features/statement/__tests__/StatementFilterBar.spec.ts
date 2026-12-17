@@ -37,7 +37,7 @@ describe('StatementFilterBar (R2, R7, R9, R11, R15)', () => {
     vi.useRealTimers()
   })
 
-  it('shows exactly four controls: search, account, category and uncategorized (R2)', () => {
+  it('shows its four filters and the all-months checkbox, and nothing else (R2)', () => {
     const wrapper = barOf()
 
     expect(wrapper.find('[data-test="statement-search"]').exists()).toBe(true)
@@ -45,7 +45,8 @@ describe('StatementFilterBar (R2, R7, R9, R11, R15)', () => {
     expect(wrapper.find('[data-test="filter-category"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="filter-uncategorized"]').exists()).toBe(true)
     expect(wrapper.findAll('select')).toHaveLength(2)
-    expect(wrapper.findAll('input')).toHaveLength(2)
+    expect(wrapper.find('[data-test="filter-all-months"]').exists()).toBe(true)
+    expect(wrapper.findAll('input')).toHaveLength(3)
   })
 
   it('has no type, no status and no date range control (R2)', () => {
@@ -200,6 +201,52 @@ describe('StatementFilterBar (R2, R7, R9, R11, R15)', () => {
     await wrapper.setProps({ filters: { ...EMPTY_FILTERS, q: 'gas' } })
 
     expect(value()).toBe('gas')
+  })
+
+  describe('the all-months checkbox (feature 47)', () => {
+    const boxOf = (wrapper: ReturnType<typeof barOf>) =>
+      wrapper.get('[data-test="filter-all-months"] input')
+    const typeIn = (wrapper: ReturnType<typeof barOf>, text: string) =>
+      wrapper.get('[data-test="statement-search"] input').setValue(text)
+
+    it('is disabled until the text has the two characters a search needs', async () => {
+      const wrapper = barOf()
+      expect(wrapper.get('[data-test="filter-all-months"]').text()).toBe('Search all months')
+      expect(boxOf(wrapper).attributes('disabled')).toBeDefined()
+
+      await typeIn(wrapper, ' g ')
+      expect(boxOf(wrapper).attributes('disabled')).toBeDefined()
+
+      await typeIn(wrapper, 'gi')
+      expect(boxOf(wrapper).attributes('disabled')).toBeUndefined()
+    })
+
+    it('ticked while the text still waits, it sends both in one change', async () => {
+      vi.useFakeTimers()
+      const wrapper = barOf()
+      await typeIn(wrapper, 'gimnasio')
+
+      await boxOf(wrapper).setValue(true)
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS * 2)
+
+      expect(wrapper.emitted('change')).toHaveLength(1)
+      expect(lastChange(wrapper)).toEqual({ ...EMPTY_FILTERS, q: 'gimnasio', allMonths: true })
+    })
+
+    it('a text too short takes it off, and another filter or text keeps it', async () => {
+      vi.useFakeTimers()
+      const wrapper = barOf({ q: 'gimnasio', allMonths: true })
+
+      await wrapper.get('[data-test="filter-account"] select').setValue('2')
+      expect(lastChange(wrapper)).toMatchObject({ accountId: 2, allMonths: true })
+      await typeIn(wrapper, 'norte')
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS)
+      expect(lastChange(wrapper)).toMatchObject({ q: 'norte', allMonths: true })
+
+      await typeIn(wrapper, 'n')
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS)
+      expect(lastChange(wrapper)).toMatchObject({ q: 'n', allMonths: false })
+    })
   })
 
   describe('a list that did not load (R15)', () => {

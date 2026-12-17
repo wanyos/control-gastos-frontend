@@ -3,11 +3,17 @@
     <header class="flex flex-col gap-2">
       <h1 class="font-display text-lg font-bold tracking-[-0.01em] text-ink-strong">Movements</h1>
       <p class="text-sm text-ink-muted">
-        Your whole history, month by month, exactly as the bank reported it.
+        {{
+          allMonths
+            ? 'Your whole history, exactly as the bank reported it.'
+            : 'Your whole history, month by month, exactly as the bank reported it.'
+        }}
       </p>
     </header>
 
-    <MonthNav :month="store.month" @change="onMonth" />
+    <!-- Searching in all months there is no month to move; the address keeps the one to go
+         back to (feature 47). -->
+    <MonthNav v-if="!allMonths" :month="store.month" @change="onMonth" />
 
     <StatementFilterBar
       :filters="store.filters"
@@ -93,7 +99,7 @@
     </div>
 
     <p v-if="store.isLoading" class="text-sm text-ink-muted" data-test="statement-loading">
-      {{ loadingMonthLine(store.month) }}
+      {{ loadingMonthLine(shownMonth) }}
     </p>
 
     <BaseCard v-if="failure" data-test="statement-error">
@@ -124,7 +130,7 @@
 
     <StatementList
       v-if="store.result && !store.isLoading"
-      :month="store.month"
+      :month="shownMonth"
       :days="store.days"
       :pagination="store.result.pagination"
       :visible-total="store.visibleTotal"
@@ -221,6 +227,7 @@ import {
   filterScopeLine,
   fromRouteQuery,
   hasActiveFilters,
+  searchesAllMonths,
   toRouteQuery,
 } from '../filters'
 import type { StatementFilters } from '../filters'
@@ -271,8 +278,14 @@ function onToggleNoise(next: boolean): void {
   void router.replace({ query: toRouteQuery(store.month, store.filters, next) })
 }
 
+/** The search looks at every month (feature 47): no sentence of the screen names one. */
+const allMonths = computed(() => searchesAllMonths(store.filters))
+const shownMonth = computed(() => (allMonths.value ? null : store.month))
+
 const failure = computed(() =>
-  store.error ? statementErrorMessage(store.error, hasActiveFilters(store.filters)) : null,
+  store.error
+    ? statementErrorMessage(store.error, hasActiveFilters(store.filters), allMonths.value)
+    : null,
 )
 
 /** The names of the two chosen ids, so the scope line reads like the selects (R5). */
@@ -280,7 +293,7 @@ const scope = computed(() => {
   const pagination = store.result?.pagination
   if (!pagination || !hasActiveFilters(store.filters)) return undefined
   const account = store.accounts?.find((one) => one.id === store.filters.accountId)
-  return filterScopeLine(store.filters, pagination.total, store.month, {
+  return filterScopeLine(store.filters, pagination.total, shownMonth.value, {
     account: account ? accountLabel(account) : undefined,
     category: findCategoryName(store.categories, store.filters.categoryId),
   })

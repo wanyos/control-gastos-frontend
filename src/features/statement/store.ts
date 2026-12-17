@@ -24,7 +24,7 @@ import {
   staysOutUnmarked,
   writeErrorMessage,
 } from './actions'
-import { EMPTY_FILTERS, hiddenCountQuery, monthQuery } from './filters'
+import { EMPTY_FILTERS, hiddenCountQuery, monthQuery, searchesAllMonths } from './filters'
 import type { HideNoise, StatementFilters } from './filters'
 import { currentMonth, groupByDay, shiftMonth } from './months'
 import type { MonthKey } from './months'
@@ -62,7 +62,10 @@ export interface StatementExclusion {
  */
 export const useStatementStore = defineStore('statement', () => {
   const month = ref<MonthKey>(currentMonth())
-  /** The four filters that narrow the month on screen (feature 20, R1). */
+  /**
+   * The filters that narrow the month on screen (feature 20, R1), and whether the search
+   * looks at every month instead (feature 47); `month` stays, to go back to it.
+   */
   const filters = ref<StatementFilters>({ ...EMPTY_FILTERS })
   /**
    * The noise switch (feature 23). It starts OFF and never turns itself on: only the
@@ -132,6 +135,11 @@ export const useStatementStore = defineStore('statement', () => {
    * replace, and the pages already brought would be lost (roadmap, loose end 47).
    */
   let isReloadingAfterFailure = false
+  /**
+   * The pages `refreshQuietly` is reading again, or null: a `Load more` pressed meanwhile
+   * waits for them, because they replace the list its page goes after.
+   */
+  let quietRead: Promise<boolean> | null = null
   /**
    * Every movement read so far, as the last GET sent it: the PATCH answers carry neither
    * `deposit` nor `ownership` nor `investmentPurchase`, and the line of an Undo may no
@@ -204,6 +212,17 @@ export const useStatementStore = defineStore('statement', () => {
     return pagination ? page.value < pagination.totalPages : false
   })
 
+  /**
+   * Takes over from every read in flight: their answers are dropped. That includes a
+   * `Load more`, which has to be let go here or the button never answers again (roadmap,
+   * loose end 48).
+   */
+  function startRead(): number {
+    isLoadingMore.value = false
+    quietRead = null
+    return ++loadRun
+  }
+
   /** The read every list of this screen goes through: what it brings is remembered. */
   async function readMovements(
     query: ReturnType<typeof monthQuery>,
@@ -246,7 +265,7 @@ export const useStatementStore = defineStore('statement', () => {
     keepListOnScreen: boolean,
     client?: HttpClient,
   ): Promise<void> {
-    const run = ++loadRun
+    const run = startRead()
     month.value = next
     filters.value = nextFilters
     hideNoise.value = nextHideNoise
@@ -338,10 +357,14 @@ export const useStatementStore = defineStore('statement', () => {
     if (isLoading.value || isLoadingMore.value || !hasMore.value) return
     if (isReloadingAfterFailure) return
     const run = loadRun
-    const next = page.value + 1
     isLoadingMore.value = true
     error.value = null
     try {
+      if (quietRead) {
+        await quietRead
+        if (run !== loadRun || !hasMore.value) return
+      }
+      const next = page.value + 1
       const loaded = await readMovements(
         monthQuery(month.value, filters.value, next, hideNoise.value),
         client,
@@ -435,29 +458,52 @@ export const useStatementStore = defineStore('statement', () => {
   /**
    * Asks for the month again after a write, without the spinner and without blanking
    * what is on screen: `totals` and `pagination.total` are the backend's, never a sum
-   * made here (R9, R10). Only the first page is asked for; whatever `Load more` had
-   * brought stays, minus what page 1 now carries, so no row shows up twice. The page
-   * reached is kept: the next `Load more` asks for the one after it, not for page 2
-   * again (cabo 37a).
+   * made here (R9, R10). Every page reached is asked for, not only the first: a row that
+   * comes back or goes moves the others from one page to the next, and with page 1 alone
+   * the one on the edge was lost (roadmap, loose end 61). The page reached is kept: the
+   * next `Load more` asks for the one after it, not for page 2 again (cabo 37a).
    *
    * It takes over from a load still in flight, whose answer may be older than the write:
    * it asks for the month and the filters of that load, so it also has to end it. Leaving
    * `isLoading` on kept the list in «Loading…» for good (roadmap, loose end 57).
    */
   async function refreshQuietly(client?: HttpClient): Promise<void> {
-    const run = ++loadRun
+    const run = startRead()
+    const reading = readPagesAgain(run, client)
+    quietRead = reading
+    const loaded = await reading
+    if (run !== loadRun) return
+    quietRead = null
+    // What was just marked is now among the hidden ones: the number has to say so (R7).
+    if (loaded) await loadHiddenCount(run, client)
+  }
+
+  /**
+   * The read of `refreshQuietly`; true when its answer is what is on screen now. `page`
+   * keeps the page reached even if there are fewer now: an Undo may bring that one back.
+   */
+  async function readPagesAgain(run: number, client?: HttpClient): Promise<boolean> {
+    const reached = Math.max(page.value, 1)
+    const read = (one: number): Promise<MovementPage> =>
+      readMovements(monthQuery(month.value, filters.value, one, hideNoise.value), client)
     try {
-      const loaded = await readMovements(
-        monthQuery(month.value, filters.value, 1, hideNoise.value),
-        client,
+      // The first one says how many are left: the backend refuses a page past the last.
+      const first = await read(1)
+      if (run !== loadRun) return false
+      const last = Math.min(reached, first.pagination.totalPages)
+      const others = await Promise.all(
+        Array.from({ length: Math.max(last - 1, 0) }, (_, i) => read(i + 2)),
       )
-      if (run !== loadRun) return
+      if (run !== loadRun) return false
       // The month had failed to load: its error goes with the list that has now arrived.
       if (result.value === null) error.value = null
-      result.value = loaded
-      page.value = Math.max(page.value, loaded.pagination.page)
-      const onPageOne = new Set(loaded.movements.map((row) => row.id))
-      extra.value = extra.value.filter((row) => !onPageOne.has(row.id))
+      result.value = first
+      page.value = reached
+      // By id, so no row shows up twice if something was written between two pages.
+      const rest = new Map(others.flatMap((one) => one.movements).map((row) => [row.id, row]))
+      for (const row of first.movements) rest.delete(row.id)
+      extra.value = [...rest.values()]
+      return true
     } catch (rejection) {
       // With a month on screen nothing is said: the write did go through, and the figures
       // will be right at the next movement. But the load it took over from has no other
@@ -468,15 +514,13 @@ export const useStatementStore = defineStore('statement', () => {
         page.value = 0
         error.value = toAppError(rejection)
       }
-      return
+      return false
     } finally {
       if (run === loadRun) {
         isLoading.value = false
         isReloadingAfterFailure = false
       }
     }
-    // What was just marked is now among the hidden ones: the number has to say so (R7).
-    await loadHiddenCount(run, client)
   }
 
   /** One lane for every write: a second click while one is in flight does nothing (C2). */
@@ -527,7 +571,11 @@ export const useStatementStore = defineStore('statement', () => {
         // (R13) — including any sentence — and then the failure is painted.
         if (needsReload(failure)) await reloadAfterFailedWrite(client)
         actionError.value = failure
-        actionMessage.value = writeErrorMessage(failure)
+        actionMessage.value = writeErrorMessage(
+          failure,
+          'category',
+          searchesAllMonths(filters.value),
+        )
         return null
       }
     })
@@ -652,7 +700,11 @@ export const useStatementStore = defineStore('statement', () => {
         // — including any sentence — and then the failure is painted (R15).
         if (needsReload(failure)) await reloadAfterFailedWrite(client)
         actionError.value = failure
-        actionMessage.value = writeErrorMessage(failure, 'exclusion')
+        actionMessage.value = writeErrorMessage(
+          failure,
+          'exclusion',
+          searchesAllMonths(filters.value),
+        )
       }
     })
   }

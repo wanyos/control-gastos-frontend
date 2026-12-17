@@ -6,7 +6,9 @@
 import type { Movement, MovementPurchase } from '@/shared/movements'
 
 export const PURCHASE_LABEL = 'MyInvestor purchase'
-export const PURCHASE_HINT = "MyInvestor purchase: not counted in this month's figures"
+/** `figures` names the ones on screen: `this month's figures`, or `these figures`. */
+export const purchaseHint = (figures: string): string =>
+  `MyInvestor purchase: not counted in ${figures}`
 
 /** A purchase, certain or not: it never counts, and the checkbox hides it. */
 export function isInvestmentPurchase(m: Movement): boolean {

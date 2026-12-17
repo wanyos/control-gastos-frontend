@@ -64,7 +64,7 @@ pantalla tiene datos. Cada una lo dice a su manera:
 | `Review` | `Something went wrong loading the list.` con un botón `Try again`. En el menú, `Review` sale sin número. |
 | `Rules` | `Something went wrong loading your rules.` con `Try again`. |
 | `Transfers` | `Couldn't load the doubtful transfers.` y `Couldn't load the linked pairs.`, cada una con su `Try again`. Desde la feature 35, también `Couldn't load the doubtful movements.` con su `Try again`, y en el menú `Transfers` sale sin número. |
-| `Overview` y `Movements` | `Something went wrong loading this month.` con `Try again`. |
+| `Overview` y `Movements` | `Something went wrong loading this month.` con `Try again`. En `Movements`, con `Search all months` marcada, `Something went wrong searching in all months.` |
 | `Expenses by category` (desde la feature 37) | `Something went wrong loading your spending.` con `Try again`. |
 | `My accounts` (desde la feature 36) | En lugar de la tabla, `Something went wrong loading your accounts.` con `Try again`, y en el bloque `Forms of your name`, `Something went wrong loading the forms of your name.` con su propio `Try again`. |
 | Botón `Import` | No sale el aviso de archivos nuevos. Al pulsarlo: `Couldn't reach the server` y `Nothing has been imported.` |
@@ -109,7 +109,7 @@ En algunos casos el texto puede ser `Couldn't reach the server.` en lugar de
 | `Overview` | Un mes resumido: qué entró, qué salió, cuánto ahorraste, y debajo los últimos 24 meses | Solo mira |
 | `Expenses by category` | Lo gastado en un mes o en un año, por categoría, separado en gasto fijo y variable, comparado con el periodo anterior, con los movimientos de cada categoría. Desde la feature 37; sustituye a `Monthly cost` (feature 32), que la feature 37 quitó | Solo mira |
 | `Investments` | Lo que gana o pierde cada inversión (fondos, ETF, carteras y depósitos) y el total de las vivas; las cerradas, aparte. Desde la feature 40 (antes, desde la 39, solo la tarjeta `Deposits`) | Solo mira |
-| `Movements` | Todos tus movimientos mes a mes, con sus sumas | **Escribe**: la categoría de un movimiento, y si un movimiento cuenta o no en las sumas |
+| `Movements` | Todos tus movimientos mes a mes, con sus sumas, y un buscador que puede mirar en todos los meses | **Escribe**: la categoría de un movimiento, y si un movimiento cuenta o no en las sumas |
 | `Review` | La lista de lo importado que aún no has dado por bueno | **Escribe**: la categoría y el estado (pendiente o confirmado) |
 | `Rules` | Las reglas que ponen categoría solas según el texto del concepto, y las reglas que propone la aplicación | **Escribe**: crea, cambia y borra reglas; al crearlas, cambiarlas o aplicarlas, pone categoría a muchos movimientos de golpe |
 | `Transfers` | Los traspasos entre tus cuentas que la aplicación tiene enlazados de dos en dos. Desde la feature 35, también los movimientos dudosos de dinero propio: los que solo nombran el banco de una de tus cuentas, para que digas si son tuyos | **Escribe**: enlaza y desenlaza dos movimientos, y guarda tu respuesta a un movimiento dudoso (`It's mine` o `Not mine`) |
@@ -601,6 +601,24 @@ nombre del mes. Pulsa `Previous`.
    La búsqueda sale sola al dejar de teclear. Con una sola letra no busca.
    -- ok
 
+   **Nuevo desde la feature 47, sin probar en tu primera revisión: buscar en
+   todos los meses.** Debajo del buscador hay una casilla, `Search all months`.
+   Está apagada hasta que el texto tiene 2 letras o más.
+
+   - Escribe un texto que esté en movimientos de varios meses y márcala. **Debes
+     ver** los de cualquier mes, del más reciente al más antiguo, con su fecha y
+     su año. Los botones de mes y `Jump to month` desaparecen.
+   - Las cifras de la tarjeta son las de todos los encontrados, y la línea de
+     debajo dice `… movements match these filters in all months · "<texto>"`.
+   - `Account`, `Category`, `Uncategorized` y `Hide what does not count` siguen
+     funcionando, ahora sobre todos los meses. En cada línea puedes hacer lo
+     mismo que en un mes: cambiar la categoría, `Undo` o marcarla como que no
+     cuenta.
+   - Recarga la página: **debe** seguir igual.
+   - Desmarca la casilla, borra el texto o pulsa `Clear filters`. **Debes**
+     volver al mes en el que estabas. Si borraste el texto, al escribir otro la
+     casilla sigue quitada: hay que volver a marcarla.
+
 10. Busca algo que no exista. **Debes ver**
     `No movements match these filters in July 2026.` con un botón
     `Clear filters`. Es una frase distinta de la del mes vacío.
@@ -842,7 +860,7 @@ normal y las cifras no cuadraban con la lista. Ahora:
 
 **El `Undo` dura poco.** Solo deshace la última acción, y desaparece al cambiar
 de mes, al tocar un filtro, al tocar la casilla `Hide what does not count` o
-al salir de la pantalla. Pasado ese momento, se deshace a mano como dice la
+`Search all months`, o al salir de la pantalla. Pasado ese momento, se deshace a mano como dice la
 tabla.
 
 A partir de 20 movimientos, `Exclude from totals` e `Include in totals`
@@ -871,7 +889,8 @@ veces, una por mes.
   entre tus cuentas también: el backend decide solo qué es dinero entre tus
   cuentas y no lo cuenta (`Between your accounts`); lo que no tiene claro lo
   deja como dudoso, y eso lo respondes tú en `Transfers`.
-- **Con más de 200 movimientos en un mes**, la casilla no resta las aperturas
+- **Con más de 200 movimientos en un mes, o encontrados en todos los meses**, la
+  casilla `Hide what does not count` no resta las aperturas
   y cancelaciones de depósito de lo que aún no se ha cargado hasta pulsar
   `Load more`: hasta entonces `Hiding` dice menos de lo que esconderá. Desde
   la feature 35 pasa lo mismo con los `Between your accounts`.
@@ -889,6 +908,8 @@ veces, una por mes.
 - **No se puede marcar desde `Review`**, solo desde aquí.
 - **Filtrar por una categoría no incluye sus subcategorías.** El backend busca
   la categoría exacta.
+- **No se ven todos los meses seguidos sin buscar nada**: `Search all months`
+  necesita un texto.
 - No hay filtro por fechas sueltas (manda el mes), ni por tipo, ni por estado,
   ni por forma de pago. Este último no va a existir.
 - No hay columna de saldo, ni exportar, ni acciones en bloque sobre la
@@ -912,8 +933,9 @@ veces, una por mes.
   `Nothing to show in October 2026 while "Hide what does not count" is ticked.`,
   también con `Show everything`. Puedes ver cambiar la frase al cargar. Hasta
   el 2026-10-12 la pantalla decía siempre que todo estaba escondido.
-- `Load more` solo aparece si un mes tiene más de 200 movimientos. El
-  2026-09-26 tu mes más cargado tenía 93.
+- `Load more` solo aparece si un mes tiene más de 200 movimientos, o si la
+  búsqueda en todos los meses encuentra más de 200. El 2026-09-26 tu mes más
+  cargado tenía 93.
 - Si una escritura falla por un corte de red, la pantalla dice
   `Couldn't reach the server. Reloading, to be sure of what was written.` y vuelve
   a pedir el mes: lo que ves después es lo que quedó escrito. Si el servidor sigue

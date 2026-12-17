@@ -1,17 +1,27 @@
 <template>
   <section class="flex flex-col gap-3" data-test="statement-filters">
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <BaseInput
-        :model-value="search"
-        label="Search"
-        placeholder="Part of the description"
-        :invalid="searchError !== undefined"
-        :hint="searchError ?? SEARCH_HELP"
-        data-test="statement-search"
-        @update:model-value="onSearch"
-      >
-        <template #icon><Search :size="15" class="text-ink-muted" aria-hidden="true" /></template>
-      </BaseInput>
+      <div class="flex flex-col gap-2">
+        <BaseInput
+          :model-value="search"
+          label="Search"
+          placeholder="Part of the description"
+          :invalid="searchError !== undefined"
+          :hint="searchError ?? SEARCH_HELP"
+          data-test="statement-search"
+          @update:model-value="onSearch"
+        >
+          <template #icon><Search :size="15" class="text-ink-muted" aria-hidden="true" /></template>
+        </BaseInput>
+
+        <BaseCheckbox
+          :model-value="filters.allMonths"
+          label="Search all months"
+          :disabled="searchTerm(search).value === undefined"
+          data-test="filter-all-months"
+          @update:model-value="onAllMonths"
+        />
+      </div>
 
       <BaseSelect
         :model-value="filters.accountId === null ? '' : String(filters.accountId)"
@@ -57,9 +67,10 @@
 </template>
 
 <script setup lang="ts">
-// The statement's own bar, with its FOUR controls and no more: no type (the sign of
+// The statement's own bar, with its FOUR filters and no more: no type (the sign of
 // the amount already says it), no status (the statement shows pending and confirmed
-// alike) and no date range (the month rules) — decisions.md 🔴 1.
+// alike) and no date range (the month rules) — decisions.md 🔴 1. Since feature 47, also
+// the checkbox that takes the search to every month; without a text it cannot be ticked.
 //
 // Dumb by design: it holds no filter state, it announces the whole next filter set
 // with `change`. The only thing it owns is the typing timer of the search box.
@@ -75,7 +86,7 @@ import { searchTerm } from '@/shared/movement-filters'
 import { SEARCH_DEBOUNCE_MS } from '@/shared/movements'
 
 import StatementCategorySelect from './StatementCategorySelect.vue'
-import { EMPTY_FILTERS, hasActiveFilters } from '../filters'
+import { EMPTY_FILTERS, hasActiveFilters, searchesAllMonths } from '../filters'
 import type { StatementFilters } from '../filters'
 import type { AccountSummary, Category } from '../types'
 
@@ -110,8 +121,10 @@ watch(
 
 onBeforeUnmount(() => clearTimeout(timer))
 
+/** A text too short to search takes the all-months checkbox off with it (feature 47). */
 function emitChange(patch: Partial<StatementFilters>): void {
-  emit('change', { ...props.filters, q: search.value, ...patch })
+  const next = { ...props.filters, q: search.value, ...patch }
+  emit('change', { ...next, allMonths: searchesAllMonths(next) })
 }
 
 /** Waits for the typing to stop, and never sends a search the backend would reject (R7). */
@@ -122,6 +135,12 @@ function onSearch(value: string): void {
   searchError.value = error
   if (error !== undefined) return
   timer = setTimeout(() => emitChange({ q: value }), SEARCH_DEBOUNCE_MS)
+}
+
+/** It carries the text as typed, so the search still waiting has nothing left to send. */
+function onAllMonths(allMonths: boolean): void {
+  clearTimeout(timer)
+  emitChange({ allMonths })
 }
 
 /** Choosing a category clears Uncategorized: sending both is a 400 (R9). */

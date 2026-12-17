@@ -8,7 +8,9 @@ import type { Movement, MovementOwnership } from '@/shared/movements'
 import { PURCHASE_LABEL, isInvestmentPurchase } from '@/shared/purchases'
 
 export const BETWEEN_OWN_ACCOUNTS_LABEL = 'Between your accounts'
-export const OWN_MONEY_HINT = "Money between your accounts: not counted in this month's figures"
+/** `figures` names the ones on screen: `this month's figures`, or `these figures`. */
+export const ownMoneyHint = (figures: string): string =>
+  `Money between your accounts: not counted in ${figures}`
 const DOUBTFUL_TAIL = 'counts until you answer in Transfers'
 const PURCHASE_TAIL = `not counted: ${PURCHASE_LABEL}`
 

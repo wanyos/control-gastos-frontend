@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import StickyBelowTopBar from '@/shared/components/StickyBelowTopBar.vue'
 import { formatMoney } from '@/shared/money'
+import { SEARCH_DEBOUNCE_MS } from '@/shared/movements'
 
 import StatementView from '../views/StatementView.vue'
 import { currentMonth, formatMonthLabel, monthRange, shiftMonth } from '../months'
@@ -23,7 +24,14 @@ import {
   EXPENSE,
   FOOD,
   GROCERIES,
+  GYM_HISTORY,
+  GYM_LAST_YEAR,
+  GYM_MARCH,
+  GYM_SEPTEMBER,
   MONTH_PAGE,
+  OWN_BY_NAME,
+  PURCHASE_CERTAIN,
+  TRANSFER,
   NEUTRAL,
   OWN_MONTH_PAGE,
   OTHER_MONTH_PAGE,
@@ -34,6 +42,7 @@ import {
   changed,
   deferred,
   excluded,
+  fakeHistory,
   fakeMonth,
   json,
   jsonResponse,
@@ -1684,6 +1693,236 @@ describe('StatementView', () => {
         wrapper.get('[data-test="row-category-editor"] select').attributes('disabled'),
       ).toBeUndefined()
       expect(api.patches().filter((call) => call.path === '/api/movements')).toHaveLength(1)
+    })
+  })
+
+  // ─── Searching in all months (feature 47) ──────────────────────────────────
+
+  describe('searching in all months (feature 47)', () => {
+    type Wrapper = Awaited<ReturnType<typeof mountView>>['wrapper']
+    const ALL = '/movements?month=2026-03&q=gimnasio&all=true'
+    const IN_MONTH = { month: '2026-03', q: 'gimnasio' }
+
+    const mountGym = (url: string, rows: Record<string, unknown>[] = GYM_HISTORY) =>
+      mountView(url, fakeHistory(rows))
+    const box = (wrapper: Wrapper) =>
+      wrapper.get<HTMLInputElement>('[data-test="filter-all-months"] input')
+    const texts = (wrapper: Wrapper, test: string) =>
+      wrapper.findAll(`[data-test="${test}"]`).map((one) => one.text())
+    const search = async (wrapper: Wrapper, text: string) => {
+      await wrapper.get('[data-test="statement-search"] input').setValue(text)
+      await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 20))
+      await flushPromises()
+    }
+    /** Everything read or announced: the text of the page and its `title` and `aria-label`. */
+    const everySentence = (wrapper: Wrapper): string =>
+      [
+        wrapper.text(),
+        ...wrapper
+          .findAll('[title], [aria-label]')
+          .flatMap((one) => [one.attributes('title') ?? '', one.attributes('aria-label') ?? '']),
+      ].join('\n')
+    const NAMES_A_MONTH =
+      /(January|February|March|April|May|June|July|August|September|October|November|December) \d{4}|(this|the|that) month|month by month/
+
+    it('lists the matches of every month with their year', async () => {
+      const { api, wrapper } = await mountGym('/movements?month=2026-03&q=gimnasio')
+      expect(texts(wrapper, 'statement-day-label')).toEqual(['5 Mar 2026'])
+
+      await box(wrapper).setValue(true)
+      await flushPromises()
+
+      expect(api.queries().at(-1)).toBe('q=gimnasio&page=1&pageSize=200')
+      expect(texts(wrapper, 'statement-day-label')).toEqual([
+        '3 Sept 2026',
+        '5 Mar 2026',
+        '4 Nov 2025',
+      ])
+      expect(texts(wrapper, 'statement-row-description')).toEqual([
+        'RECIBO GIMNASIO NORTE',
+        'RECIBO GIMNASIO NORTE',
+        'MATRICULA GIMNASIO NORTE',
+      ])
+    })
+
+    it('needs a search text and goes back to the month without it', async () => {
+      const { api, router, wrapper } = await mountGym('/movements?month=2026-03')
+      expect(box(wrapper).element.disabled).toBe(true)
+
+      await search(wrapper, 'gimnasio')
+      expect(box(wrapper).element.disabled).toBe(false)
+      await box(wrapper).setValue(true)
+      await flushPromises()
+      expect(router.currentRoute.value.query).toEqual({ ...IN_MONTH, all: 'true' })
+
+      await search(wrapper, '')
+
+      expect(router.currentRoute.value.query).toEqual({ month: '2026-03' })
+      expect(box(wrapper).element.checked).toBe(false)
+      expect(box(wrapper).element.disabled).toBe(true)
+      expect(api.queries().at(-1)).toBe('from=2026-03-01&to=2026-03-31&page=1&pageSize=200')
+      // Writing again does not bring it back.
+      await search(wrapper, 'gimnasio')
+      expect(router.currentRoute.value.query).toEqual(IN_MONTH)
+    })
+
+    it('shows the figures of every match and names no month', async () => {
+      const named = [TRANSFER, OWN_BY_NAME, PURCHASE_CERTAIN, excluded(GYM_LAST_YEAR)].map((row) =>
+        changed(row, { description: 'GIMNASIO' }),
+      )
+      const { wrapper } = await mountGym(ALL, [GYM_SEPTEMBER, GYM_MARCH, ...named])
+
+      expect(wrapper.get('[data-test="statement-totals-count"]').text()).toBe('6 movements')
+      expect(wrapper.get('[data-test="statement-totals-in"]').text()).toBe(
+        formatMoney(TOTALS.income),
+      )
+      expect(wrapper.get('[data-test="statement-totals-out"]').text()).toBe(
+        formatMoney(TOTALS.expense),
+      )
+      expect(wrapper.get('[data-test="statement-totals-net"]').text()).toBe(formatMoney(TOTALS.net))
+      expect(wrapper.get('[data-test="statement-scope"]').text()).toBe(
+        '6 movements match these filters in all months · "gimnasio"',
+      )
+      const hint = (test: string) =>
+        wrapper.get(`[data-test="statement-row-${test}"]`).attributes('title')
+      expect(hint('excluded')).toBe('Not counted in these figures')
+      expect(hint('transfer')).toBe('Paired transfer: not counted in these figures')
+      expect(hint('ownership')).toBe('Money between your accounts: not counted in these figures')
+      expect(hint('purchase')).toBe('MyInvestor purchase: not counted in these figures')
+      expect(everySentence(wrapper)).not.toMatch(NAMES_A_MONTH)
+    })
+
+    it('names no month while it loads, when it fails, nor with nothing to show', async () => {
+      const loading = await mountView(ALL, { movements: deferred().answer })
+      expect(texts(loading.wrapper, 'statement-loading')).toEqual(['Searching in all months…'])
+      expect(everySentence(loading.wrapper)).not.toMatch(NAMES_A_MONTH)
+      loading.wrapper.unmount()
+      vi.restoreAllMocks()
+
+      const failed = await mountView(ALL, { movements: json({ statusCode: 500 }, 500) })
+      expect(texts(failed.wrapper, 'statement-error-message')).toEqual([
+        'Something went wrong searching in all months.',
+      ])
+      expect(everySentence(failed.wrapper)).not.toMatch(NAMES_A_MONTH)
+      failed.wrapper.unmount()
+      vi.restoreAllMocks()
+
+      const none = await mountGym(ALL, [EXPENSE])
+      expect(texts(none.wrapper, 'statement-empty-line')).toEqual([
+        'No movements match these filters in all months.',
+      ])
+      expect(everySentence(none.wrapper)).not.toMatch(NAMES_A_MONTH)
+      none.wrapper.unmount()
+      vi.restoreAllMocks()
+
+      const hidden = await mountGym(`${ALL}&hide=true`, [excluded(GYM_MARCH)])
+      expect(texts(hidden.wrapper, 'statement-empty-line')).toEqual([
+        'Nothing left to show in all months: what these filters match is hidden.',
+      ])
+      expect(everySentence(hidden.wrapper)).not.toMatch(NAMES_A_MONTH)
+    })
+
+    it('hides the month navigation and brings the month back', async () => {
+      const { api, router, wrapper } = await mountGym(ALL)
+      expect(wrapper.find('[data-test="statement-nav"]').exists()).toBe(false)
+
+      await box(wrapper).setValue(false)
+      await flushPromises()
+
+      expect(wrapper.get('[data-test="statement-month-label"]').text()).toBe('March 2026')
+      expect(router.currentRoute.value.query).toEqual(IN_MONTH)
+      expect(api.queries().at(-1)).toBe(
+        'from=2026-03-01&to=2026-03-31&q=gimnasio&page=1&pageSize=200',
+      )
+      expect(texts(wrapper, 'statement-day-label')).toEqual(['5 Mar 2026'])
+    })
+
+    it('writes and undoes on a line of another month', async () => {
+      const { api, wrapper } = await mountGym(ALL)
+      const line = () => wrapper.get('[data-movement-id="93"]')
+      const undo = async () => {
+        await wrapper.get('[data-test="statement-action-undo"]').trigger('click')
+        await flushPromises()
+      }
+
+      await line().get('[data-test="statement-row-category-button"]').trigger('click')
+      await line().get('select').setValue('2')
+      await flushPromises()
+      expect(line().get('[data-test="statement-row-category"]').text()).toBe('Groceries')
+      await undo()
+      expect(line().get('[data-test="statement-row-category"]').text()).toBe('Uncategorized')
+
+      await wrapper.get('[data-test="statement-start-selecting"]').trigger('click')
+      await line().get('[data-test="statement-row-select"] input').setValue(true)
+      await wrapper.get('[data-test="statement-exclude"]').trigger('click')
+      await flushPromises()
+      expect(line().find('[data-test="statement-row-excluded"]').exists()).toBe(true)
+      await undo()
+      expect(line().find('[data-test="statement-row-excluded"]').exists()).toBe(false)
+
+      expect(api.patches().map((call) => [call.path, call.rawBody])).toEqual([
+        ['/api/movements/93', '{"categoryId":2}'],
+        ['/api/movements/93', '{"categoryId":null}'],
+        ['/api/movements', '{"ids":[93],"excludedFromTotals":true}'],
+        ['/api/movements', '{"ids":[93],"excludedFromTotals":false}'],
+      ])
+      // Every read of the list, also the ones after a write, looked at all months.
+      expect(new Set(api.queries())).toEqual(new Set(['q=gimnasio&page=1&pageSize=200']))
+      expect(wrapper.findAll('[data-test="statement-row"]')).toHaveLength(3)
+    })
+
+    it('asks about the movements with the same text', async () => {
+      const { wrapper } = await mountView(ALL, {
+        ...fakeHistory([...GYM_HISTORY, changed(EXPENSE, { description: 'CAFETERIA GIMNASIO' })]),
+        similar: json(SIMILAR_CAFETERIA),
+      })
+      const line = wrapper.get('[data-movement-id="10"]')
+
+      await line.get('[data-test="statement-row-category-button"]').trigger('click')
+      await line.get('select').setValue('2')
+      await flushPromises()
+
+      expect(wrapper.findAll('[data-test="similar-item"]')).toHaveLength(3)
+    })
+
+    it('restores the search of all months from the address', async () => {
+      const { api, router, wrapper } = await mountGym(ALL)
+
+      expect(api.queries()).toEqual(['q=gimnasio&page=1&pageSize=200'])
+      expect(box(wrapper).element.checked).toBe(true)
+      expect(wrapper.findAll('[data-test="statement-row"]')).toHaveLength(3)
+
+      // Going somewhere else and back: the same search again.
+      await router.push('/movements?month=2026-09')
+      await flushPromises()
+      expect(box(wrapper).element.checked).toBe(false)
+      router.back()
+      await flushPromises()
+      expect(box(wrapper).element.checked).toBe(true)
+      expect(wrapper.findAll('[data-test="statement-row"]')).toHaveLength(3)
+    })
+
+    it.each(['q=gimnasio&all=1', 'all=true', 'q=g&all=true'])(
+      'stays on the month with a hand-written `%s`',
+      async (written) => {
+        const { api, wrapper } = await mountGym(`/movements?month=2026-03&${written}`)
+
+        expect(api.queries()).toHaveLength(1)
+        expect(api.queries()[0]).toContain('from=2026-03-01&to=2026-03-31')
+        expect(box(wrapper).element.checked).toBe(false)
+        expect(wrapper.find('[data-test="statement-nav"]').exists()).toBe(true)
+      },
+    )
+
+    it('clears the all months box with the filters', async () => {
+      const { router, wrapper } = await mountGym(`${ALL}&hide=true`)
+
+      await wrapper.get('[data-test="clear-filters"]').trigger('click')
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual({ month: '2026-03', hide: 'true' })
+      expect(box(wrapper).element.checked).toBe(false)
+      expect(wrapper.get('[data-test="statement-month-label"]').text()).toBe('March 2026')
     })
   })
 })
