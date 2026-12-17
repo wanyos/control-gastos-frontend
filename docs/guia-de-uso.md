@@ -1338,6 +1338,14 @@ aplican.
    when you apply them here. Creating or changing a rule also moves the
    movements whose category was set when the import was closed.`
 
+   **Nuevo desde la feature 48, sin probar en tu primera revisión:** debajo de
+   esa frase, y encima de los avisos y de las reglas propuestas, hay una línea
+   plegada, `What are categories and rules?`. Púlsala. **Debes ver** qué es una
+   categoría (`Category.`), qué es una regla (`Rule.`) y cinco frases sobre cómo
+   se relacionan (`How they work together`). Púlsala otra vez y se pliega. Sale
+   plegada cada vez que entras, y se puede leer aunque tus reglas estén
+   cargando, hayan fallado o no haya ninguna. No escribe nada.
+
 2. Pulsa `Edit` en una regla. **Debes ver** una ventana `Edit rule` con el
    texto, y debajo, sin teclear nada, una frase que dice cuántos movimientos
    pendientes sin categoría contienen ese texto

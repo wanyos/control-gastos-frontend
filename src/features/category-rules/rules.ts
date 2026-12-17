@@ -442,6 +442,31 @@ export function previewErrorMessage(error: AppError): string {
 export const RULES_INTRO =
   'Rules categorize pending movements without a category when you import, or when you apply them here. Creating or changing a rule also moves the movements whose category was set when the import was closed.'
 
+/** The line that unfolds the explanation of the screen (feature 48). */
+export const EXPLANATION_SUMMARY = 'What are categories and rules?'
+
+/** What each of the two things is, word for word as approved (feature 48). */
+export const EXPLANATION_TERMS = [
+  {
+    title: 'Category.',
+    text: 'What a movement was about, like Supermercado or Gasolina. Each movement has one at most.',
+  },
+  {
+    title: 'Rule.',
+    text: 'An instruction of yours: if the text of a movement contains these words, give it this category.',
+  },
+] as const
+
+export const EXPLANATION_TOGETHER_TITLE = 'How they work together'
+
+export const EXPLANATION_TOGETHER_LINES = [
+  'When you import, your rules give the new movements their category.',
+  'If no rule matches, or two rules disagree, the import puts the movement in Otros gastos or Otros ingresos, unless it is already a linked transfer.',
+  'When you create or change a rule, it also picks up matching movements an import left in Otros gastos or Otros ingresos.',
+  'A category you choose by hand is never changed by a rule.',
+  "Deleting a rule doesn't change any movement.",
+] as const
+
 /** The note under the count of the rule dialog (R16). */
 export const PREVIEW_NOTE =
   'Saving also moves the matching movements whose category was set when the import was closed. They are not in this count.'

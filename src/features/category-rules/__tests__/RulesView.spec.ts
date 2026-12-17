@@ -450,4 +450,93 @@ describe('RulesView (R7, R8, R9, R10)', () => {
       expect(wrapper.get('header').find('[data-test="rules-intro"]').exists()).toBe(true)
     })
   })
+
+  // ─── What categories and rules are (feature 48) ──────────────────────────
+
+  describe('the explanation of categories and rules (feature 48)', () => {
+    const EXPLANATION = '[data-test="rules-explanation"]'
+    const isBefore = (first: Element, second: Element): boolean =>
+      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+
+    it('shows the explanation between the intro and the suggested rules', async () => {
+      const { wrapper } = await mountView({
+        rules: () => jsonOf(THREE_RULES),
+        suggestions: () => jsonOf(SUGGESTIONS),
+        apply: () => jsonOf(APPLY_OK),
+      })
+      await wrapper.get('[data-test="apply-rules"]').trigger('click')
+      at('[data-test="apply-confirmed"]')?.click()
+      await flushPromises()
+
+      const explanation = wrapper.get(EXPLANATION).element
+      expect(wrapper.get(`${EXPLANATION} summary`).text()).toBe('What are categories and rules?')
+      expect(isBefore(wrapper.get('[data-test="rules-intro"]').element, explanation)).toBe(true)
+      // Above the notices too, not only above the suggestions.
+      expect(isBefore(explanation, wrapper.get('[data-test="last-apply"]').element)).toBe(true)
+      expect(isBefore(explanation, wrapper.get('[data-test="suggested-rules"]').element)).toBe(true)
+    })
+
+    it('keeps the explanation folded until it is asked for', async () => {
+      const { api, wrapper } = await mountView({ rules: () => jsonOf(THREE_RULES) })
+      const before = api.calls.length
+      const explanation = wrapper.get(EXPLANATION)
+      const isOpen = () => (explanation.element as HTMLDetailsElement).open
+
+      expect(explanation.element.tagName).toBe('DETAILS')
+      expect(isOpen()).toBe(false)
+
+      await explanation.get('summary').trigger('click')
+      expect(isOpen()).toBe(true)
+
+      await explanation.get('summary').trigger('click')
+      expect(isOpen()).toBe(false)
+      expect(api.calls).toHaveLength(before)
+    })
+
+    it('shows the explanation while loading, after a failure and without rules', async () => {
+      const slow = deferred<Response>()
+      let call = 0
+      const { wrapper } = await mountView({
+        rules: () => {
+          call += 1
+          if (call === 1) {
+            return slow.answer({ path: RULES_PATH, method: 'GET' }) as Promise<Response>
+          }
+          return jsonOf([])
+        },
+      })
+      const isReadable = () => wrapper.get(EXPLANATION).text().includes('Each movement has one')
+
+      expect(wrapper.find('[data-test="rules-loading"]').exists()).toBe(true)
+      expect(isReadable()).toBe(true)
+
+      slow.resolve(new Response(JSON.stringify({ message: 'Error interno' }), { status: 500 }))
+      await flushPromises()
+      expect(wrapper.find('[data-test="rules-error"]').exists()).toBe(true)
+      expect(isReadable()).toBe(true)
+
+      await wrapper.get('[data-test="rules-retry"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-test="rules-empty"]').exists()).toBe(true)
+      expect(isReadable()).toBe(true)
+    })
+
+    it('says the approved explanation word by word', async () => {
+      const { wrapper } = await mountView({ rules: () => jsonOf(THREE_RULES) })
+
+      expect(wrapper.get(EXPLANATION).element.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        [
+          'What are categories and rules?',
+          'Category. What a movement was about, like Supermercado or Gasolina. Each movement has one at most.',
+          'Rule. An instruction of yours: if the text of a movement contains these words, give it this category.',
+          'How they work together',
+          'When you import, your rules give the new movements their category.',
+          'If no rule matches, or two rules disagree, the import puts the movement in Otros gastos or Otros ingresos, unless it is already a linked transfer.',
+          'When you create or change a rule, it also picks up matching movements an import left in Otros gastos or Otros ingresos.',
+          'A category you choose by hand is never changed by a rule.',
+          "Deleting a rule doesn't change any movement.",
+        ].join(''),
+      )
+    })
+  })
 })

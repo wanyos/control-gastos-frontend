@@ -12,6 +12,8 @@
       </BaseButton>
     </header>
 
+    <RulesExplanation />
+
     <!-- What the last pass did stays here after its dialog is closed (feature 30). -->
     <LastApplyReport
       v-if="store.lastApply"
@@ -116,6 +118,7 @@ import LastApplyReport from '../components/LastApplyReport.vue'
 import RuleDialog from '../components/RuleDialog.vue'
 import RuleCreatedNotice from '../components/RuleCreatedNotice.vue'
 import RuleList from '../components/RuleList.vue'
+import RulesExplanation from '../components/RulesExplanation.vue'
 import SuggestedRuleList from '../components/SuggestedRuleList.vue'
 import { OWN_RULES_TITLE, RULES_INTRO, loadErrorMessage, suggestionsErrorMessage } from '../rules'
 import { useCategoryRulesStore } from '../store'

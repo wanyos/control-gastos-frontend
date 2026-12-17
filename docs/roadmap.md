@@ -38,7 +38,7 @@ anteriores debajo (F26). El aviso de lo último hecho y su `Undo` se ven desde d
 estés (F27), los textos repetidos están resueltos (F28) y cada movimiento de depósito
 dice cuánto cuenta (F31). Etapas E0 a E7 cerradas; **la E8 está a medias**.
 
-**Al día el 2026-12-17: 47 features cerradas** (la última, la F47, el 2026-12-17). Desde
+**Al día el 2026-12-17: 48 features cerradas** (la última, la F48, el 2026-12-17). Desde
 la F31 se añadieron: las reglas propuestas en `Rules` (F33) y ofrecer una regla al
 cambiar una categoría a mano (F34); los dudosos de dinero propio en `Transfers` (F35);
 `My accounts`, la tabla de tus cuentas (F36); `Expenses by category`, que sustituyó a
@@ -47,8 +47,8 @@ cada depósito (F38 a F40); el menú lateral en dos grupos (F41); la ventana de 
 últimas importaciones junto a `Import` (F42); y `Needs attention`, lo pendiente de
 mirar tras cada importación, con la opción de dar por mirado lo que no se puede
 resolver desde la app (F43, F44); ofrecer la misma categoría a los demás movimientos de
-lo mismo (F45); la fecha de cada cuenta en `Net Worth` (F46); y buscar en todos los meses
-desde `Movements` (F47). El detalle de cada una, en `progress/history.md`.
+lo mismo (F45); la fecha de cada cuenta en `Net Worth` (F46); buscar en todos los meses
+desde `Movements` (F47); y la explicación de qué es una categoría y una regla, en `Rules` (F48). El detalle de cada una, en `progress/history.md`.
 
 **Sin feature, el 2026-10-16**, en una revisión del humano con Claude: importar
 vuelve a pedir la lista que tienes delante (`Review`, `Movements`, `Transfers` y
@@ -525,6 +525,7 @@ datos bancarios reales. No es urgente; es que no estaba.
 | ~~65~~ | **`Review` enseña las cifras del filtro anterior mientras carga el nuevo** (`src/features/review/views/ReviewView.vue:5`). Es lo mismo que se arregló en `Movements` con el cabo 60. `progress/reviews/minor-fixes-2026-12-17.md`, Preexistente 1 | ✅ **cerrado el 2026-12-17** (`progress/summaries/review-figures-2026-12-17.md`, `progress/reviews/review-figures-2026-12-17.md`) |
 | 66 | **En `Movements`, con más de 100 letras en `Search`, tocar otro filtro pierde la búsqueda** y quita `Search all months` (`src/features/statement/components/StatementFilterBar.vue:125`). `progress/reviews/minor-fixes-2026-12-17.md`, Preexistente 2 | sin dueño |
 | ~~67~~ | **Falta un test del `Clear filters` de la tarjeta de error**, en `Review` y en `Movements`: funciona, pero si dejara de olvidar la búsqueda pendiente nada se pondría en rojo. `progress/reviews/minor-fixes-2026-12-17.md`, Menor 1 | ✅ **cerrado el 2026-12-17** (`progress/summaries/review-figures-2026-12-17.md`, `progress/reviews/review-figures-2026-12-17.md`) |
+| 68 | **La ventana `Close everything pending…` dice que los movimientos de inversión se quedan sin categoría** (`src/features/review/components/ConfirmAllDialog.vue:12`), y hoy sí la reciben: el backend solo salta los que tienen `productId`, y nada lo escribe todavía. `progress/reviews/explain-categories-rules.md`, comprobación del leader | sin dueño |
 
 > Los cabos 3, 4 y 5 **no son tuyos**: son del backend. Está aquí porque bloquea bloques
 > de la vista de Patrimonio y la regla de oro del workspace dice que el backend

@@ -3048,6 +3048,62 @@
           "comando": "pnpm exec playwright test e2e/search-all-months.spec.ts --project=chromium"
         }
       ]
+    },
+    {
+      "id": 48,
+      "name": "explain-categories-rules",
+      "title": "Explicar en Rules qué es una categoría y qué es una regla",
+      "sdd": false,
+      "status": "done",
+      "intent": {
+        "que_quiero": "Que la aplicación explique qué es una categoría, qué es una regla y cómo se relacionan. Va en Rules, plegada.",
+        "por_que": "Idea 4 de ../docs/ideas-de-mejora.md: hoy no lo explica ninguna pantalla, y al humano no le quedaba claro.",
+        "como_se_que_esta_bien": [
+          "En Rules, debajo de la frase de arriba y encima de las reglas propuestas, hay una línea `What are categories and rules?`. [propuesto por el leader]",
+          "Al entrar está plegada; al pulsarla se abre y al volver a pulsarla se cierra. [propuesto por el leader]",
+          "Se puede leer aunque las reglas no hayan cargado o no haya ninguna. [propuesto por el leader]",
+          "Dice el texto aprobado en progress/explorations/explain-categories-rules-borrador.md, apartado «El texto»."
+        ],
+        "que_no_quiero": [
+          "Tocar el backend ni cómo funcionan las reglas. [propuesto por el leader]",
+          "Quitar ni cambiar la frase que ya hay arriba. [propuesto por el leader]",
+          "Que recuerde si la dejé abierta. [propuesto por el leader]"
+        ],
+        "delego_en_agente": [],
+        "respuestas_del_humano": [
+          "Del 2026-12-17: «me parece bien que la explicacion vaya en rules», «plegada».",
+          "Del 2026-12-17: «aprobado», sobre el texto completo y las tres propuestas, que tenía delante en la conversación (progress/explorations/explain-categories-rules-borrador.md).",
+          "Del 2026-12-17: «añadelo», sobre la frase «Linked transfers between your accounts stay without one.», detrás de la de Otros gastos.",
+          "Del 2026-12-17, tras la ronda 1 de revisión: «si hazlo como dices», sobre cambiar las dos frases (la de Otros gastos y la de las transferencias) por una: «If no rule matches, or two rules disagree, the import puts the movement in Otros gastos or Otros ingresos, unless it is already a linked transfer.»"
+        ]
+      },
+      "acceptance": [
+        "RulesView pinta, entre la cabecera (RULES_INTRO) y los avisos o las reglas propuestas, un bloque plegable nativo `<details>` con el resumen `What are categories and rules?`, siguiendo el patrón de MonthTotals.vue.",
+        "Cerrado en cada visita; se abre y se cierra con ratón y teclado; no se guarda nada.",
+        "Se pinta también mientras cargan las reglas, si la carga falla y si no hay ninguna.",
+        "Los textos son, palabra por palabra, los del apartado «El texto» del borrador, incluido el título `How they work together` y sus cinco frases; viven con los demás textos en category-rules/rules.ts.",
+        "RULES_INTRO, las peticiones y el resto de la pantalla no cambian.",
+        "docs/guia-de-uso.md (sección Rules) al día, y docs/architecture.md si describe la pantalla.",
+        "pnpm type-check, lint, format:check, test:unit, build e ./init.sh en verde."
+      ],
+      "checks": [
+        {
+          "descripcion": "La línea está en Rules, entre la frase de arriba y las reglas propuestas.",
+          "comando": "grep -qF \"shows the explanation between the intro and the suggested rules\" src/features/category-rules/__tests__/RulesView.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/RulesView.spec.ts -t \"shows the explanation between the intro and the suggested rules\""
+        },
+        {
+          "descripcion": "Al entrar está plegada, y se abre y se cierra al pulsarla.",
+          "comando": "grep -qF \"keeps the explanation folded until it is asked for\" src/features/category-rules/__tests__/RulesView.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/RulesView.spec.ts -t \"keeps the explanation folded until it is asked for\""
+        },
+        {
+          "descripcion": "Se puede leer aunque las reglas no hayan cargado o no haya ninguna.",
+          "comando": "grep -qF \"shows the explanation while loading, after a failure and without rules\" src/features/category-rules/__tests__/RulesView.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/RulesView.spec.ts -t \"shows the explanation while loading, after a failure and without rules\""
+        },
+        {
+          "descripcion": "Dice el texto aprobado, palabra por palabra.",
+          "comando": "grep -qF \"says the approved explanation word by word\" src/features/category-rules/__tests__/RulesView.spec.ts && pnpm exec vitest run src/features/category-rules/__tests__/RulesView.spec.ts -t \"says the approved explanation word by word\""
+        }
+      ]
     }
   ]
 }

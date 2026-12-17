@@ -1084,3 +1084,37 @@ test('a create from a suggestion that fails leaves the list as it was and says w
   )
   expect(watch.pageErrors).toEqual([])
 })
+
+test('the explanation of Rules opens and closes with mouse and keyboard, and starts closed', async ({
+  page,
+}) => {
+  const watch = await prepare(page, { rules: [rule(7, 'iberdrola', UTILITIES)] })
+  await page.goto('/rules')
+  const summary = page.getByText('What are categories and rules?', { exact: true })
+  const line = page.getByText('A category you choose by hand is never changed by a rule.')
+  await expect(summary).toBeVisible()
+  await expect(line).toBeHidden()
+
+  await summary.click()
+  await expect(line).toBeVisible()
+  await summary.click()
+  await expect(line).toBeHidden()
+
+  await summary.focus()
+  await page.keyboard.press('Enter')
+  await expect(line).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(line).toBeHidden()
+
+  // Left open, it is closed again on the next visit.
+  await page.keyboard.press('Enter')
+  await expect(line).toBeVisible()
+  await page.getByRole('link', { name: 'Review' }).click()
+  await expect(page).toHaveURL(/\/review$/)
+  await page.getByRole('link', { name: 'Rules' }).click()
+  await expect(summary).toBeVisible()
+  await expect(line).toBeHidden()
+
+  expect(watch.consoleErrors).toEqual([])
+  expect(watch.pageErrors).toEqual([])
+})

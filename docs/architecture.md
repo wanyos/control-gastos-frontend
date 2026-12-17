@@ -124,7 +124,9 @@ src/
                           # pintan `Rules` y `Review`) y CategorizedMovementList (sus filas,
                           # una por movimiento categorizado) (#30); SuggestedRuleList y
                           # SuggestedRuleRow (las reglas propuestas de `Rules`, una fila por
-                          # propuesta con su desplegable de categoría y `Create rule`) (#33).
+                          # propuesta con su desplegable de categoría y `Create rule`) (#33);
+                          # RulesExplanation (qué es una categoría y qué es una regla,
+                          # plegado bajo la frase de arriba de `Rules`; sin peticiones) (#48).
                           # La #34 puso aquí OtherMovementsQuestion (la pregunta que ofrecía
                           # crear una regla tras cambiar a mano una categoría); la #45 la
                           # sustituyó por la de `categorize-similar/` y la borró
