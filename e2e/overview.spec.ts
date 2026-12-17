@@ -139,7 +139,8 @@ function answerMovements(query: URLSearchParams): unknown {
     const [amount, count] = UNCATEGORIZED[month] ?? ['0.00', 0]
     const net = amount === '0.00' ? '0.00' : `-${amount}`
     return {
-      movements: [],
+      // Every row: the overview counts the ones that add up.
+      movements: Array.from({ length: count }, (_, index) => movement(100 + index, `${month}-01`)),
       pagination: page1(pageSize, count),
       totals: { income: '0.00', expense: amount, net },
     }

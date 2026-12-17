@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { ApiError, ValidationError } from '@/shared/errors'
 
 import { getLatestBookingDate, getMonthFigures, getUncategorizedSpending } from '../service'
-import { SERVER_ERROR_BODY, json, mockBackend } from './fixtures'
+import { SERVER_ERROR_BODY, json, mockBackend, uncategorizedRow } from './fixtures'
 
 describe('overview service', () => {
   afterEach(() => {
@@ -34,7 +34,7 @@ describe('overview service', () => {
     expect(figures.totals).toEqual({ income: '0.00', expense: '0.00', net: '0.00' })
   })
 
-  it('asks for the uncategorized spending with the two scopes that match the count (R12)', async () => {
+  it('asks for the uncategorized spending whole pages of it, to count what adds up (R12)', async () => {
     const api = mockBackend()
 
     const uncategorized = await getUncategorizedSpending('2026-08')
@@ -47,9 +47,48 @@ describe('overview service', () => {
       uncategorized: 'true',
       transfer: 'none',
       excluded: 'none',
-      pageSize: '1',
+      page: '1',
+      pageSize: '200',
     })
     expect(uncategorized).toEqual({ amount: '3036.33', count: 48 })
+  })
+
+  it('counts only the uncategorized movements that add up in the amount, over every page', async () => {
+    const own = { status: 'own', ownAccountId: null, ownAccountName: null, matchedText: 'X' }
+    const opening = {
+      kind: 'opening',
+      principal: '1.00',
+      countedAmount: '0.00',
+      ambiguous: false,
+      reason: null,
+      candidateMovementIds: [],
+    }
+    const pages = [
+      [
+        uncategorizedRow(1),
+        uncategorizedRow(2, { ownership: own }),
+        uncategorizedRow(3, { ownership: { ...own, status: 'mine' } }),
+        uncategorizedRow(4, { investmentPurchase: { certain: true } }),
+      ],
+      [
+        uncategorizedRow(5, { deposit: opening }),
+        // A doubtful one still counts until it is answered.
+        uncategorizedRow(6, { ownership: { ...own, status: 'doubtful' } }),
+        // On the edge of both pages: something was written between the two reads.
+        uncategorizedRow(1),
+      ],
+    ]
+    const api = mockBackend((read) => {
+      const page = Number(read.query.get('page') ?? 1)
+      return json({
+        movements: pages[page - 1],
+        pagination: { page, pageSize: 200, total: 7, totalPages: 2 },
+        totals: { income: '0.00', expense: '2.00', net: '-2.00' },
+      })()
+    })
+
+    expect(await getUncategorizedSpending('2026-08')).toEqual({ amount: '2.00', count: 2 })
+    expect(api.calls.map((call) => call.read.query.get('page'))).toEqual(['1', '2'])
   })
 
   it('reads the date of the newest movement of the base, with no filters (R8)', async () => {

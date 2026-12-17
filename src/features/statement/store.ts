@@ -82,6 +82,8 @@ export const useStatementStore = defineStore('statement', () => {
   const totalWithoutHiding = ref<number | null>(null)
   /** Null while never loaded, or when the last load of a month failed. */
   const result = ref<MovementPage | null>(null)
+  /** What `result` answers to, as `askedNow` writes it. */
+  const resultAsked = ref<string | null>(null)
   /** The movements of pages 2..n the user brought with `Load more`, in order (R13). */
   const extra = ref<Movement[]>([])
   /** The last page of this month already on screen. */
@@ -149,6 +151,25 @@ export const useStatementStore = defineStore('statement', () => {
   let accountsRequested = false
   let categoriesRequested = false
   let ambiguousRequested = false
+
+  /** What is being looked at now: the month, or all of them, the filters and the checkbox. */
+  const askedNow = computed(() =>
+    JSON.stringify(monthQuery(month.value, filters.value, 1, hideNoise.value)),
+  )
+
+  /**
+   * The figures may be painted: they belong to what is being looked at. `result` keeps the
+   * previous reading while another one loads, and its figures would be read under the name
+   * of the new one (roadmap, loose ends 60 and 64).
+   */
+  const hasOwnFigures = computed(
+    () => result.value !== null && resultAsked.value === askedNow.value,
+  )
+
+  function adoptResult(answer: MovementPage): void {
+    result.value = answer
+    resultAsked.value = askedNow.value
+  }
 
   /** Every row loaded: the first page plus whatever `Load more` added. */
   const loadedMovements = computed<Movement[]>(() => [
@@ -295,7 +316,7 @@ export const useStatementStore = defineStore('statement', () => {
       const answer = await readMovements(monthQuery(next, nextFilters, 1, nextHideNoise), client)
       if (run !== loadRun) return
       if (keepListOnScreen) forgetPreviousRead()
-      result.value = answer
+      adoptResult(answer)
       page.value = answer.pagination.page
       loaded = true
     } catch (rejection) {
@@ -497,7 +518,7 @@ export const useStatementStore = defineStore('statement', () => {
       if (run !== loadRun) return false
       // The month had failed to load: its error goes with the list that has now arrived.
       if (result.value === null) error.value = null
-      result.value = first
+      adoptResult(first)
       page.value = reached
       // By id, so no row shows up twice if something was written between two pages.
       const rest = new Map(others.flatMap((one) => one.movements).map((row) => [row.id, row]))
@@ -827,6 +848,7 @@ export const useStatementStore = defineStore('statement', () => {
     totalWithoutHiding,
     ambiguousGroups,
     result,
+    hasOwnFigures,
     extra,
     page,
     isLoading,

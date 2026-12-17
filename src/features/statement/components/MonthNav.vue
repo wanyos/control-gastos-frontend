@@ -4,6 +4,7 @@
       variant="secondary"
       size="sm"
       aria-label="Previous month"
+      :disabled="firstMonth !== undefined && month <= firstMonth"
       data-test="statement-prev"
       @click="emit('change', shiftMonth(month, -1))"
     >
@@ -55,7 +56,11 @@ import BaseInput from '@/shared/components/BaseInput.vue'
 import { formatMonthLabel, isAtOrAfterCurrentMonth, shiftMonth } from '../months'
 import type { MonthKey } from '../months'
 
-defineProps<{ month: MonthKey }>()
+const props = defineProps<{
+  month: MonthKey
+  /** The earliest month that can be asked for; absent, going back has no floor. */
+  firstMonth?: MonthKey
+}>()
 
 const emit = defineEmits<{ change: [MonthKey] }>()
 
@@ -65,10 +70,12 @@ const emit = defineEmits<{ change: [MonthKey] }>()
  * shows a placeholder, so nothing changes on screen there (roadmap, item 44).
  *
  * A native month field can be half typed (`2026-`) or cleared: only a whole month
- * travels. Going back has no floor — the frontend does not know where the history
- * starts, and an earlier month simply comes back empty (design.md §5).
+ * travels. Going back has no floor unless `firstMonth` sets one — the frontend does not
+ * know where the history starts, and an earlier month simply comes back empty
+ * (design.md §5).
  */
 function onJump(value: string): void {
-  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) emit('change', value)
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return
+  if (props.firstMonth === undefined || value >= props.firstMonth) emit('change', value)
 }
 </script>

@@ -56,6 +56,9 @@ export const LINE_COLUMNS: Readonly<Record<PeriodMode, string>> = {
   year: 'md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7rem_7rem_7rem_6rem_10rem]',
 }
 
+/** The contract goes no further back: an earlier month or year is a 400. */
+export const FIRST_YEAR = '2000'
+export const FIRST_MONTH = `${FIRST_YEAR}-01`
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 const YEAR = /^\d{4}$/
 const COMPARES: readonly string[] = COMPARE_OPTIONS.map((option) => option.value)
@@ -80,12 +83,16 @@ export function defaultPeriod(now?: Date): PeriodQuery {
 
 /**
  * Reads `?month=YYYY-MM&compare=…` or `?year=YYYY`. Anything it does not understand —
- * both at once, a month 13, an unknown comparison — reads as the default (R6).
+ * both at once, a month 13, an unknown comparison, a year before 2000 — reads as the default (R6).
  */
 export function periodFromRouteQuery(query: LocationQuery, now?: Date): PeriodQuery {
   const month = first(query.month)
   const year = first(query.year)
   const compare = first(query.compare)
+  // Both are fixed-width text, so they are compared as text.
+  if ((month ?? FIRST_MONTH) < FIRST_MONTH || (year ?? FIRST_YEAR) < FIRST_YEAR) {
+    return defaultPeriod(now)
+  }
 
   if (month !== undefined && year === undefined && MONTH.test(month)) {
     if (compare === undefined) return { mode: 'month', month, compare: 'previous-month' }

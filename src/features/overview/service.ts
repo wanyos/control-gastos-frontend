@@ -3,9 +3,11 @@
 // no function here takes a method or a body, so there is no way to write from this
 // feature (C1).
 
-import { monthRange } from '@/features/statement/months'
+import { staysOutUnmarked } from '@/features/statement/actions'
+import { STATEMENT_PAGE_SIZE, monthRange } from '@/features/statement/months'
 import type { HttpClient } from '@/services/http'
 import { getMovements } from '@/shared/movements'
+import type { MovementPage } from '@/shared/movements'
 
 import type { DateOnly, MonthFigures, MonthKey, PeriodTotals, Uncategorized } from './types'
 
@@ -16,26 +18,41 @@ export async function getMonthFigures(month: MonthKey, client?: HttpClient): Pro
 }
 
 /**
- * The month's spending with no category (R12). `transfer` and `excluded` do not change
- * the amount — what is left out never adds up — they make the count talk about the
- * same movements as the amount.
+ * The month's spending with no category (R12): the backend's amount, and how many
+ * movements add up in it. No filter of the contract leaves out every movement that does
+ * not count (money between your accounts, investment purchases, deposit openings), so
+ * they are all read and counted with the statement's own rule (roadmap, loose end 60).
  */
 export async function getUncategorizedSpending(
   month: MonthKey,
   client?: HttpClient,
 ): Promise<Uncategorized> {
-  const page = await getMovements(
-    {
-      ...monthRange(month),
-      type: 'expense',
-      uncategorized: true,
-      transfer: 'none',
-      excluded: 'none',
-      pageSize: 1,
-    },
-    client,
+  const read = (page: number): Promise<MovementPage> =>
+    getMovements(
+      {
+        ...monthRange(month),
+        type: 'expense',
+        uncategorized: true,
+        transfer: 'none',
+        excluded: 'none',
+        page,
+        pageSize: STATEMENT_PAGE_SIZE,
+      },
+      client,
+    )
+  // The first one says how many are left: the backend refuses a page past the last.
+  const first = await read(1)
+  const others = await Promise.all(
+    Array.from({ length: Math.max(first.pagination.totalPages - 1, 0) }, (_, i) => read(i + 2)),
   )
-  return { amount: page.totals.expense, count: page.pagination.total }
+  // By id: a movement written between two reads may come in both pages.
+  const counted = new Set(
+    [first, ...others]
+      .flatMap((page) => page.movements)
+      .filter((movement) => !staysOutUnmarked(movement))
+      .map((movement) => movement.id),
+  )
+  return { amount: first.totals.expense, count: counted.size }
 }
 
 /** The list comes `bookingDate DESC`: its first movement is the newest of the base (R8). */

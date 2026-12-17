@@ -76,7 +76,7 @@
         variant="ghost"
         size="sm"
         data-test="clear-filters"
-        @click="emit('change', { ...EMPTY_FILTERS })"
+        @click="onClear"
       >
         Clear filters
       </BaseButton>
@@ -142,6 +142,20 @@ function onSearch(value: string): void {
   searchError.value = error
   if (error !== undefined) return
   timer = setTimeout(() => emitChange({ q: value }), SEARCH_DEBOUNCE_MS)
+}
+
+/** A `Clear filters`, here or elsewhere on the screen, also drops the text not sent yet. */
+function forgetSearch(): void {
+  clearTimeout(timer)
+  search.value = ''
+  searchError.value = undefined
+}
+
+defineExpose({ forgetSearch })
+
+function onClear(): void {
+  forgetSearch()
+  emit('change', { ...EMPTY_FILTERS })
 }
 
 /** Choosing a category clears Uncategorized: sending both is a 400 (R6). */

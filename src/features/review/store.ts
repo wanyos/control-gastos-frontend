@@ -289,27 +289,25 @@ export const useReviewStore = defineStore('review', () => {
   /**
    * Puts the movements the API gave back into the list: still pending, they are
    * replaced (or come back, after an undo); no longer pending, they leave the queue
-   * and the sidebar count follows them (R10).
+   * (R10). The sidebar count only moves when the request wrote the status: with a filter
+   * on, a movement can leave the list, and come back, without ceasing to be pending
+   * (roadmap, loose end 60).
    */
-  function applyUpdated(movements: Movement[]): void {
+  function applyUpdated(movements: Movement[], changes: MovementChanges): void {
     const loaded = result.value
     if (!loaded) return
-    const step = (delta: number): void => {
-      if (pendingCount.value !== null) pendingCount.value = Math.max(0, pendingCount.value + delta)
+    if (changes.status !== undefined && pendingCount.value !== null) {
+      const delta = changes.status === QUEUE_STATUS ? movements.length : -movements.length
+      pendingCount.value = Math.max(0, pendingCount.value + delta)
     }
     for (const answer of movements) {
       const movement = withKnownDeposit(answer, knownDeposits.get(answer.id))
       const at = loaded.movements.findIndex((row) => row.id === movement.id)
       if (movement.status === QUEUE_STATUS) {
-        if (at === -1) {
-          loaded.movements.push(movement)
-          step(1)
-        } else {
-          loaded.movements[at] = movement
-        }
+        if (at === -1) loaded.movements.push(movement)
+        else loaded.movements[at] = movement
       } else if (at !== -1) {
         loaded.movements.splice(at, 1)
-        step(-1)
       }
     }
     // A row that is no longer on the list cannot stay ticked.
@@ -354,7 +352,7 @@ export const useReviewStore = defineStore('review', () => {
     const undo = undoPlan(movements, changes)
     try {
       const updated = await send()
-      applyUpdated(updated)
+      applyUpdated(updated, changes)
       lastAction.value = {
         summary: actionSummary(updated.length, changes, nameOf(changes.categoryId ?? null)),
         undo,
@@ -455,7 +453,7 @@ export const useReviewStore = defineStore('review', () => {
       for (const group of action.undo) {
         try {
           const done = await updateMovements({ ids: group.ids, ...group.changes }, client)
-          applyUpdated(done.movements)
+          applyUpdated(done.movements, group.changes)
         } catch (rejection) {
           actionError.value = toAppError(rejection)
           actionMessage.value = UNDO_PARTIAL

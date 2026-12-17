@@ -17,7 +17,7 @@
         <BaseCheckbox
           :model-value="filters.allMonths"
           label="Search all months"
-          :disabled="searchTerm(search).value === undefined"
+          :disabled="!filters.allMonths && searchTerm(search).value === undefined"
           data-test="filter-all-months"
           @update:model-value="onAllMonths"
         />
@@ -57,7 +57,7 @@
           variant="ghost"
           size="sm"
           data-test="clear-filters"
-          @click="emit('change', { ...EMPTY_FILTERS })"
+          @click="onClear"
         >
           Clear filters
         </BaseButton>
@@ -137,10 +137,27 @@ function onSearch(value: string): void {
   timer = setTimeout(() => emitChange({ q: value }), SEARCH_DEBOUNCE_MS)
 }
 
-/** It carries the text as typed, so the search still waiting has nothing left to send. */
+/** A `Clear filters`, here or elsewhere on the screen, also drops the text not sent yet. */
+function forgetSearch(): void {
+  clearTimeout(timer)
+  search.value = ''
+  searchError.value = undefined
+}
+
+defineExpose({ forgetSearch })
+
+function onClear(): void {
+  forgetSearch()
+  emit('change', { ...EMPTY_FILTERS })
+}
+
+/**
+ * It carries the text as typed, so the search still waiting has nothing left to send. A
+ * text too long never travels: the box is taken off over the search on screen.
+ */
 function onAllMonths(allMonths: boolean): void {
   clearTimeout(timer)
-  emitChange({ allMonths })
+  emitChange(searchError.value === undefined ? { allMonths } : { allMonths, q: props.filters.q })
 }
 
 /** Choosing a category clears Uncategorized: sending both is a 400 (R9). */

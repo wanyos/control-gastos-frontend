@@ -17,7 +17,7 @@
           size="sm"
           :disabled="store.isActing || similar.isSending || store.categories === null"
           data-test="confirm-all-open"
-          @click="closingAll = true"
+          @click="openConfirmAll"
         >
           Close everything pending…
         </BaseButton>
@@ -39,6 +39,7 @@
     />
 
     <ReviewFilterBar
+      ref="filterBar"
       :filters="store.filters"
       :accounts="accounts"
       :categories="store.categories"
@@ -71,7 +72,7 @@
       <ActionNotice
         v-else
         :summary="store.lastAction?.summary"
-        :error="store.actionMessage"
+        :error="pageError"
         :busy="store.isActing || similar.isSending"
         @undo="onUndo"
       />
@@ -102,7 +103,7 @@
           variant="secondary"
           size="sm"
           data-test="review-error-clear"
-          @click="onFilters({ ...EMPTY_FILTERS })"
+          @click="onClearFilters"
         >
           Clear filters
         </BaseButton>
@@ -126,7 +127,7 @@
           :selected-ids="store.selectedIds"
           :categories="store.categories"
           :busy="store.isActing || similar.isSending"
-          @clear="onFilters({ ...EMPTY_FILTERS })"
+          @clear="onClearFilters"
           @toggle="store.toggleSelection"
           @select-all="store.selectPage"
           @confirm="onConfirmOne"
@@ -166,6 +167,7 @@
       :open="closingAll"
       :categories="store.categories"
       :busy="store.isActing"
+      :message="store.actionMessage"
       @confirm="onConfirmAll"
       @cancel="closingAll = false"
     />
@@ -227,13 +229,19 @@ const similar = useCategorizeSimilarStore()
 
 const listTop = ref<HTMLElement | null>(null)
 
+/** The dialog that closes everything pending is open. */
+const closingAll = ref(false)
+
+/** A failed action, on the page. With that dialog open it is said there, not behind it. */
+const pageError = computed(() => (closingAll.value ? null : store.actionMessage))
+
 /** The sources the two notices and the question read; nothing new is stored in the store. */
 const hasNotice = computed(
   () =>
     rules.lastCreated !== null ||
     (similar.question !== null && similar.question.step !== 'asking') ||
     Boolean(store.lastAction?.summary) ||
-    Boolean(store.actionMessage),
+    Boolean(pageError.value),
 )
 
 /** `[data-movement-id="<id>"]` of the single row just acted on; null after a bulk action. */
@@ -260,6 +268,14 @@ watch(() => route.query, syncFromRoute)
 /** Filters are replaced, not pushed: typing in the search box must not fill the history. */
 function onFilters(next: ReviewFilters): void {
   void router.replace({ query: toRouteQuery(next, 1) })
+}
+
+const filterBar = ref<InstanceType<typeof ReviewFilterBar> | null>(null)
+
+/** The `Clear filters` outside the bar: the text waiting in its search box goes too. */
+function onClearFilters(): void {
+  filterBar.value?.forgetSearch()
+  onFilters({ ...EMPTY_FILTERS })
 }
 
 /** A page change IS a step you want to come back from, so it is pushed. */
@@ -330,7 +346,11 @@ const onApplyCategory = (): void => askOrRun('category', eligibleCount.value)
 
 // ─── Closing everything still open (2026-10-16) ───────────────────────────
 
-const closingAll = ref(false)
+/** It opens clean, like the rule dialog: the failure of an earlier action is not its own. */
+function openConfirmAll(): void {
+  store.actionMessage = null
+  closingAll.value = true
+}
 
 async function onConfirmAll(input: ConfirmAllInput): Promise<void> {
   touchedRow.value = null

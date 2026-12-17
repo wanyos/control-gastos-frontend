@@ -207,7 +207,8 @@ export interface ImportReport {
 
 // The dialog's state machine (design.md §5)
 
-export type FailureKind = 'drive' | 'server'
+/** `busy`: another import is still running in the server, and this one did not start. */
+export type FailureKind = 'drive' | 'server' | 'busy'
 
 export type ImportFlow =
   | { step: 'closed' }

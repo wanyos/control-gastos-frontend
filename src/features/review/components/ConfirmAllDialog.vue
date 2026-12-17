@@ -49,6 +49,10 @@
         This cannot be undone. The category of any movement can still be changed later from
         Movements.
       </p>
+
+      <p v-if="message" class="text-sm text-negative" data-test="confirm-all-error">
+        {{ message }}
+      </p>
     </div>
 
     <template #footer>
@@ -92,6 +96,8 @@ const props = defineProps<{
   /** Null while unknown or after a failure: then nothing can be chosen. */
   categories: Category[] | null
   busy: boolean
+  /** The English sentence of a failed try; the dialog stays open with it. */
+  message?: string | null
 }>()
 
 const emit = defineEmits<{ confirm: [ConfirmAllInput]; cancel: [] }>()

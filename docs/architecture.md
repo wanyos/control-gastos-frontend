@@ -253,9 +253,11 @@ src/
                           # desde la #26, además, las filas de los 24 meses y la suma del
                           # periodo, cada una con su estado, y las lecturas que aún no han
                           # respondido (para no pedir dos veces el mismo mes)
-      service.ts          # cuatro lecturas, las cuatro `GET /api/movements` con `pageSize=1`:
-                          # las cifras del mes, el gasto sin categoría, la fecha del último
-                          # dato y, desde la #26, las sumas de un rango de varios meses
+      service.ts          # cuatro lecturas, las cuatro `GET /api/movements`: con `pageSize=1`,
+                          # las cifras del mes, la fecha del último dato y, desde la #26, las
+                          # sumas de un rango de varios meses; y el gasto sin categoría, con
+                          # todas sus páginas desde el 2026-12-17 (cabo 60): cuenta solo los
+                          # movimientos que suman, con `staysOutUnmarked` de `statement`
       reading.ts          # lo puro de la #25: los doce meses anteriores, si el mes está
                           # incompleto, la mediana, la tasa, el veredicto y TODOS sus textos
       previousMonths.ts   # lo puro de la #26: qué 24 meses se enseñan, el rango que suma el
@@ -486,7 +488,8 @@ src/
 > al último día del mes. Lo leído vive en el store durante una visita (`figuresByMonth`) y
 > se tira al entrar en la pantalla y al terminar una importación.
 > Dependencias, las dos en un solo sentido: `overview` → `statement` (monta `MonthNav` y
-> usa las funciones del mes de `months.ts`, sin tocar ni un archivo suyo; `statement` no
+> usa las funciones del mes de `months.ts` y, desde el 2026-12-17, `staysOutUnmarked` de
+> `actions.ts`, sin tocar ni un archivo suyo; `statement` no
 > conoce `overview`) e `import` → `overview` (una llamada a `refreshIfLoaded` tras cada
 > importación, igual que `import` → `net-worth`). `shared/money.ts` gana
 > `formatMoneyWhole` (euros enteros, solo para la frase).

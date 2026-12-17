@@ -69,7 +69,16 @@ export function pendingCountLabel(total: number): string {
 }
 
 export function failureTitle(kind: FailureKind): string {
+  if (kind === 'busy') return 'Another import is already running'
   return kind === 'drive' ? "Couldn't reach Google Drive" : "Couldn't reach the server"
+}
+
+/** What a failure leaves behind. A check writes nothing; a refused import did not start. */
+export function failureDetail(step: 'checkFailed' | 'importFailed', kind: FailureKind): string {
+  if (kind === 'busy') return 'Wait for it to finish, then try again.'
+  return step === 'checkFailed'
+    ? 'Nothing has been imported.'
+    : 'Some files may already have been imported. Trying again is safe: nothing is imported twice.'
 }
 
 export const CHECKING_TEXT = 'Checking Drive for new files…'

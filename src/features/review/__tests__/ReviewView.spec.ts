@@ -9,6 +9,7 @@ import { useCategorizeSimilarStore } from '@/features/categorize-similar/store'
 import { parseApplyResult } from '@/features/category-rules/service'
 import { useCategoryRulesStore } from '@/features/category-rules/store'
 import StickyBelowTopBar from '@/shared/components/StickyBelowTopBar.vue'
+import { SEARCH_DEBOUNCE_MS } from '@/shared/movements'
 
 import ReviewView from '../views/ReviewView.vue'
 import {
@@ -508,6 +509,19 @@ describe('ReviewView', () => {
     })
   })
 
+  it('the Clear filters of an empty list forgets the search still waiting to be sent', async () => {
+    const { router, wrapper } = await mountView('/review?uncategorized=true', {
+      movements: json(EMPTY_PAGE),
+    })
+    await wrapper.get('[data-test="review-search"] input').setValue('luz')
+
+    await wrapper.get('[data-test="review-empty"] button').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 20))
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({})
+  })
+
   describe('closing everything still pending (2026-10-16)', () => {
     it('opens the dialog from the header, sends the two categories and says what was closed', async () => {
       const queue = fakeQueue()
@@ -539,6 +553,47 @@ describe('ReviewView', () => {
       expect(wrapper.get('[data-test="confirm-all-result"]').text()).toContain(
         'Closed: 1667 movements confirmed, 1051 given a category.',
       )
+    })
+
+    it('says inside the dialog why it failed, and not behind it while it is open', async () => {
+      const queue = fakeQueue()
+      const { wrapper } = await mountView('/review', {
+        movements: queue.movements,
+        confirmAll: networkDown,
+      })
+      const inDialog = () =>
+        document.querySelector('[data-test="confirm-all-error"]')?.textContent?.trim()
+      const open = async () => {
+        await wrapper.get('[data-test="confirm-all-open"]').trigger('click')
+        await flushPromises()
+      }
+      const UNREACHABLE = "Couldn't reach the server. Reloading, to be sure of what was written."
+
+      await open()
+      expect(inDialog()).toBeUndefined()
+      for (const [test, value] of [
+        ['confirm-all-expense', '2'],
+        ['confirm-all-income', '4'],
+      ]) {
+        const select = document.querySelector<HTMLSelectElement>(`[data-test="${test}"] select`)
+        if (!select) throw new Error(`no select ${test}`)
+        select.value = value ?? ''
+        select.dispatchEvent(new Event('change'))
+      }
+      await flushPromises()
+      document.querySelector<HTMLElement>('[data-test="confirm-all-continue"]')?.click()
+      await flushPromises()
+
+      expect(document.querySelector('[data-test="confirm-all"]')).not.toBeNull()
+      expect(inDialog()).toBe(UNREACHABLE)
+      expect(wrapper.find('[data-test="action-error"]').exists()).toBe(false)
+
+      // Closed, the sentence stays on the page; opened again, the dialog starts clean.
+      document.querySelector<HTMLElement>('[data-test="confirm-all-cancel"]')?.click()
+      await flushPromises()
+      expect(wrapper.get('[data-test="action-error"]').text()).toBe(UNREACHABLE)
+      await open()
+      expect(inDialog()).toBeUndefined()
     })
 
     it('offers nothing to close when the queue is empty', async () => {

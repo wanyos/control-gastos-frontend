@@ -16,6 +16,7 @@
     <MonthNav v-if="!allMonths" :month="store.month" @change="onMonth" />
 
     <StatementFilterBar
+      ref="filterBar"
       :filters="store.filters"
       :accounts="store.accounts"
       :accounts-failed="store.accountsFailed"
@@ -33,8 +34,10 @@
       @change="onToggleNoise"
     />
 
+    <!-- Never the figures of one reading under the name of another: while another month,
+         filter or scope loads there are none (roadmap, loose ends 60 and 64). -->
     <MonthTotals
-      v-if="store.result"
+      v-if="store.result && store.hasOwnFigures"
       :pagination="store.result.pagination"
       :totals="store.result.totals"
       :movement-count="store.visibleTotal"
@@ -112,7 +115,7 @@
           variant="secondary"
           size="sm"
           data-test="statement-error-clear"
-          @click="onFilters({ ...EMPTY_FILTERS })"
+          @click="onClearFilters"
         >
           Clear filters
         </BaseButton>
@@ -145,7 +148,7 @@
       :selectable="store.isSelecting"
       :selected-ids="store.selectedIds"
       @load-more="store.loadMore()"
-      @clear="onFilters({ ...EMPTY_FILTERS })"
+      @clear="onClearFilters"
       @show-everything="onToggleNoise(false)"
       @edit="store.openEditor"
       @categorize="onCategorize"
@@ -266,6 +269,14 @@ function onMonth(next: MonthKey): void {
 /** Filters are replaced, not pushed: typing in the search box must not fill the history. */
 function onFilters(next: StatementFilters): void {
   void router.replace({ query: toRouteQuery(store.month, next, store.hideNoise) })
+}
+
+const filterBar = ref<InstanceType<typeof StatementFilterBar> | null>(null)
+
+/** The `Clear filters` outside the bar: the text waiting in its search box goes too. */
+function onClearFilters(): void {
+  filterBar.value?.forgetSearch()
+  onFilters({ ...EMPTY_FILTERS })
 }
 
 /**

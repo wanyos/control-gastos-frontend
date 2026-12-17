@@ -51,6 +51,11 @@ describe('expenses-by-category reading', () => {
     expect(periodFromRouteQuery({ year: '2025', compare: 'previous-month' }, SEPTEMBER)).toEqual(
       fallback,
     )
+    // The backend refuses a year before 2000, in a month and in a year.
+    expect(periodFromRouteQuery({ year: '1999' }, SEPTEMBER)).toEqual(fallback)
+    expect(periodFromRouteQuery({ month: '1999-12' }, SEPTEMBER)).toEqual(fallback)
+    expect(periodFromRouteQuery({ year: '2000' })).toEqual({ mode: 'year', year: '2000' })
+    expect(periodFromRouteQuery({ month: '2000-01' })).toMatchObject({ month: '2000-01' })
     // A repeated key takes its first value, as the statement does.
     expect(periodFromRouteQuery({ year: ['2024', '2025'] })).toEqual({ mode: 'year', year: '2024' })
 

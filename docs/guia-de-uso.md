@@ -256,6 +256,10 @@ verás solo una frase del tipo `No movements in October 2026.` seguida de
    (`… spending has no category yet`).
    -- ok
 
+   **Desde el 2026-12-17**, ese número cuenta solo los movimientos que suman en
+   el importe. Antes contaba también el dinero entre tus cuentas, las compras de
+   MyInvestor y las aperturas de depósito sin categoría, que no suman.
+
 7. Pulsa el enlace `See the movements of August 2026`. **Debes llegar** a
    `Movements` en agosto de 2026, sin filtros. Comprueba que las tres cifras
    de arriba (`Money in`, `Money out`, `Difference`) **son las mismas** que
@@ -354,7 +358,10 @@ listas.
 
 2. **Debes ver** arriba los botones `Month` (marcado) y `Year`, el desplegable
    `Compare with` en `Previous month` y el mes en curso con sus flechas
-   `Previous` y `Next` (`Next` apagado en el mes en curso).
+   `Previous` y `Next` (`Next` apagado en el mes en curso). Desde el 2026-12-17,
+   `Previous` se apaga en enero de 2000, y en el año 2000 con `Year`: el backend
+   no admite nada anterior. Una dirección con un año anterior abre el mes en
+   curso.
 
 3. Lee lo primero que sale debajo: una frase, antes de cualquier cifra. En el
    mes en curso dice algo como `So far in October 2026 you spent …, … more than
@@ -584,6 +591,10 @@ nombre del mes. Pulsa `Previous`.
    todas las líneas.
    -- ok
 
+   **Desde el 2026-12-17**, mientras carga otro mes, otro filtro, esta casilla o
+   `Search all months`, la tarjeta de las cifras no se ve: antes enseñaba un
+   momento las anteriores con el nombre de lo nuevo.
+
 7. En `Account`, elige una cuenta. **Debes ver** solo sus movimientos, las
    tres cifras recalculadas para esa cuenta, y bajo las cifras una línea que
    dice cuántos movimientos casan y con qué filtro
@@ -618,6 +629,8 @@ nombre del mes. Pulsa `Previous`.
    - Desmarca la casilla, borra el texto o pulsa `Clear filters`. **Debes**
      volver al mes en el que estabas. Si borraste el texto, al escribir otro la
      casilla sigue quitada: hay que volver a marcarla.
+   - Desde el 2026-12-17, marcada se puede quitar siempre, también con un texto de
+     más de 100 letras: vuelves al mes con la última búsqueda que sí se hizo.
 
 10. Busca algo que no exista. **Debes ver**
     `No movements match these filters in July 2026.` con un botón
@@ -628,6 +641,10 @@ nombre del mes. Pulsa `Previous`.
     mes** en que estabas. La casilla `Hide what does not count`, si estaba
     puesta, **sigue puesta**: `Clear filters` no la toca.
    -- ok
+
+    **Desde el 2026-12-17**, aquí y en `Review`, si lo pulsas nada más escribir en
+    `Search`, ese texto se borra y no se busca. Antes la búsqueda salía sola un
+    momento después.
 
 12. Pon un filtro, cambia de mes con `Previous`, y comprueba que el filtro
     **sigue puesto**. Pulsa atrás en el navegador: vuelves al mes anterior.
@@ -1264,6 +1281,10 @@ compensa y de que lo que quieres es que ninguna cifra quede incompleta.
     cola se vacía, el número del menú desaparece, la frase pasa a
     `Every pending movement has a category.` y debajo del título una línea
     `Closed: N movements confirmed, M given a category.` con `Dismiss`.
+
+    **Desde el 2026-12-17**, si falla, la ventana sigue abierta y dice dentro por
+    qué, en rojo. Antes el motivo salía en la página, detrás de la ventana. Si la
+    cierras con `Cancel`, el motivo queda escrito en la página.
 
 **Qué escribe exactamente:** a cada gasto sin categoría le pone la primera; a
 cada ingreso sin categoría, la segunda; y pasa a confirmado todo lo pendiente.
@@ -1911,6 +1932,11 @@ archivos nuevos, a su lado sale un aviso con cuántos son.
    número de archivos y `This can take a few seconds.` Mientras importa, la
    ventana **no se puede cerrar**.
 
+   **Desde el 2026-12-17**, si ya hay otra importación en marcha (otra pestaña, o
+   recargaste la página a mitad), dice `Another import is already running` y
+   `Wait for it to finish, then try again.` Antes decía que no llegaba al
+   servidor.
+
 6. Al terminar, **debes ver** un titular, que es uno de estos cuatro:
    `Import complete`, `Imported, with a few things to check`,
    `Partially imported` o `Nothing was imported`.
@@ -1945,6 +1971,13 @@ archivos nuevos, a su lado sale un aviso con cuántos son.
 8. Si algún archivo no entró, **debes ver** otro bloque, también titulado
    `Needs attention`, con el motivo en inglés de cada uno. Bajo `Details` está el mensaje original del
    backend, en castellano.
+
+   **Desde el 2026-12-17** explica dos motivos más, los dos de archivos de
+   producto. Uno, que otro archivo de la misma importación tiene el mismo banco,
+   nombre y fecha: corrige el nombre o borra el archivo repetido de Drive **antes
+   de reintentar**, porque si no sustituye el valor guardado. Otro, que ya hay un
+   producto del mismo tipo abierto el mismo día con otro nombre: si es el mismo,
+   pon en el archivo el nombre que sale en `Details`.
 
 9. Si hay cosas que revisar, **debes ver** `Things to check` con secciones
    plegadas, cada una con su recuento: `Balance mismatches`, `Unread lines`,

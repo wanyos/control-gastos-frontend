@@ -33,6 +33,7 @@ export const PENDING_PATH = '/api/ingestion/pending'
 export const IMPORT_PATH = '/api/import'
 
 const DRIVE_CONNECTION_ERROR = 'DRIVE_CONNECTION_ERROR'
+const CONFLICT = 'CONFLICT'
 const ATTEMPTED_STATUSES = ['imported', 'failed'] as const
 
 const pendingChecks = createValidators(`GET ${PENDING_PATH}`)
@@ -340,4 +341,9 @@ export async function runImport(client: HttpClient = http): Promise<ImportReport
 /** True when the backend said it could not talk to Google Drive. */
 export function isDriveError(error: unknown): boolean {
   return error instanceof ApiError && error.apiCode === DRIVE_CONNECTION_ERROR
+}
+
+/** True when `POST /api/import` was refused because another import is still running. */
+export function isImportRunning(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409 && error.apiCode === CONFLICT
 }

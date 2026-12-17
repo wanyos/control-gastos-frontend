@@ -82,7 +82,7 @@
         {{ failureTitle(flow.kind) }}
       </p>
       <p class="text-base text-ink-body" data-test="failure-detail">
-        {{ flow.step === 'checkFailed' ? NOTHING_IMPORTED : MAY_HAVE_IMPORTED }}
+        {{ failureDetail(flow.step, flow.kind) }}
       </p>
     </div>
 
@@ -153,6 +153,7 @@ import {
   REPORT_UNREADABLE_TEXT,
   UP_TO_DATE_DETAIL,
   UP_TO_DATE_TITLE,
+  failureDetail,
   failureTitle,
   foundText,
   importActionLabel,
@@ -167,9 +168,6 @@ import ImportSummary from './ImportSummary.vue'
 import PendingList from './PendingList.vue'
 
 const IMPORT_PHASE = 'Import files'
-const NOTHING_IMPORTED = 'Nothing has been imported.'
-const MAY_HAVE_IMPORTED =
-  'Some files may already have been imported. Trying again is safe: nothing is imported twice.'
 
 const store = useImportStore()
 const { flow } = storeToRefs(store)

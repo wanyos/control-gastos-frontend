@@ -1145,3 +1145,58 @@ describe('another page or filter while an action is in flight (cabo 57)', () => 
     expect(store.notice).toBe(OUT_OF_RANGE_NOTICE)
   })
 })
+
+// ─── Roadmap, loose end 60: the sidebar count with a filter on ──────────────
+
+describe('the pending count with a filter on', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  /** Two pending movements, and a backend that applies the `Uncategorized` filter. */
+  async function uncategorizedQueue() {
+    const queue = fakeQueue([EXPENSE, changed(EXPENSE, { id: 13, categoryId: null })], 2)
+    mockApi({
+      movements: async (query) => {
+        const page = (await (await queue.movements(query)).json()) as typeof PAGE_OF_THREE
+        if (query.get('uncategorized') !== 'true') return jsonResponse(page)
+        const movements = page.movements.filter((row) => row.categoryId === null)
+        const pagination = { ...page.pagination, total: movements.length }
+        return jsonResponse({ ...page, movements, pagination })
+      },
+      patch: queue.patch,
+      categories: json(CATEGORY_TREE),
+    })
+    const store = useReviewStore()
+    await store.refreshPendingCount()
+    await store.apply(filters({ uncategorized: true }))
+    expect(store.pendingCount).toBe(2)
+    return store
+  }
+
+  it('undoing a category does not move it: nothing came back to pending', async () => {
+    const store = await uncategorizedQueue()
+
+    for (let round = 0; round < 2; round++) {
+      await store.categorizeOne(13, 2)
+      expect(store.result?.movements).toEqual([])
+      expect(store.pendingCount).toBe(2)
+      await store.undoLast()
+      expect(store.result?.movements.map((row) => row.id)).toEqual([13])
+      expect(store.pendingCount).toBe(2)
+    }
+  })
+
+  it('a confirmation takes one off and its undo puts it back', async () => {
+    const store = await uncategorizedQueue()
+
+    await store.confirmOne(13)
+    expect(store.pendingCount).toBe(1)
+    await store.undoLast()
+    expect(store.pendingCount).toBe(2)
+  })
+})

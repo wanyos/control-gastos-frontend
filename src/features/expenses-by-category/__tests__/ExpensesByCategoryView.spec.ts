@@ -305,4 +305,32 @@ describe('ExpensesByCategoryView', () => {
       'All of the spending in this period has a category.',
     )
   })
+
+  it('goes no further back than the year 2000, in a month and in a year', async () => {
+    const isOff = (wrapper: View, name: string): boolean =>
+      wrapper.get<HTMLButtonElement>(`[data-test="${name}"]`).element.disabled
+
+    const month = await mountView('/expenses-by-category?month=2000-01')
+    expect(isOff(month.wrapper, 'statement-prev')).toBe(true)
+    // Typed in `Jump to month`, an earlier one does not travel either.
+    await month.wrapper.get('[data-test="statement-month-input"] input').setValue('1999-12')
+    await flushPromises()
+    expect(month.router.currentRoute.value.query).toEqual({ month: '2000-01' })
+    expect(month.api.calls).toHaveLength(1)
+    month.wrapper.unmount()
+    vi.restoreAllMocks()
+
+    const later = await mountView('/expenses-by-category?month=2000-02')
+    expect(isOff(later.wrapper, 'statement-prev')).toBe(false)
+    later.wrapper.unmount()
+    vi.restoreAllMocks()
+
+    const year = await mountView('/expenses-by-category?year=2000', [json(rawYear())])
+    expect(isOff(year.wrapper, 'period-year-prev')).toBe(true)
+    year.wrapper.unmount()
+    vi.restoreAllMocks()
+
+    const next = await mountView('/expenses-by-category?year=2001', [json(rawYear())])
+    expect(isOff(next.wrapper, 'period-year-prev')).toBe(false)
+  })
 })

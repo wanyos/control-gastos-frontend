@@ -125,6 +125,19 @@ describe('ReviewFilterBar (R5, R6, R8, R12)', () => {
     expect(lastChange(wrapper)).toEqual(EMPTY_FILTERS)
   })
 
+  it('Clear filters forgets the search still waiting to be sent', async () => {
+    vi.useFakeTimers()
+    const wrapper = barOf({ uncategorized: true })
+    const field = wrapper.get<HTMLInputElement>('[data-test="review-search"] input')
+    await field.setValue('luz')
+
+    await wrapper.get('[data-test="clear-filters"]').trigger('click')
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS * 2)
+
+    expect(wrapper.emitted('change')).toEqual([[EMPTY_FILTERS]])
+    expect(field.element.value).toBe('')
+  })
+
   it('follows the search the URL brings back', async () => {
     const wrapper = barOf({ q: 'luz' })
     expect(

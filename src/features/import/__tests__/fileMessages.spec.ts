@@ -42,6 +42,14 @@ describe('fileIssueMessage (R10)', () => {
       'VALIDATION_ERROR',
       "The file doesn't match what this bank's reader expects. See the details.",
     ],
+    [
+      'DUPLICATE_PRODUCT_FILE',
+      "Another file of this import has the same bank, name and date, and that one was saved. Before trying again, correct the name in this file if it's a different product, or delete it from Google Drive if it's the same file twice. If you don't, the next import will replace the value that was saved. The details name the other file.",
+    ],
+    [
+      'SAME_OPENING_PRODUCT',
+      "This bank already has a product of the same type, opened on the same day, with another name. If it's the same product, change the name in the file to the one in the details and import again.",
+    ],
     ['DRIVE_CONNECTION_ERROR', "This file couldn't be downloaded from Google Drive. Try again."],
     ['INTERNAL_SERVER_ERROR', 'Something went wrong on the server with this file. Try again.'],
   ])('%s', (code, text) => {

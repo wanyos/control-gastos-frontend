@@ -11,6 +11,7 @@ import {
   DRIVE_ERROR_BODY,
   FULL_REPORT,
   GET_PENDING,
+  IMPORT_RUNNING_BODY,
   PARTIAL_REPORT,
   PENDING_NONE,
   PENDING_TWO,
@@ -421,6 +422,20 @@ describe('ImportDialog', () => {
       expect(text('[data-test="failure-title"]')).toBe(title)
       expect(text('[data-test="failure-detail"]')).toBe(MAY_HAVE)
       expect(ownDialogText()).not.toContain('Nothing has been imported')
+      expect(text('[data-test="import-retry"]')).toBe('Try again')
+      expectEnglishOnly()
+    })
+
+    it('says another import is running instead of blaming the connection', async () => {
+      mockApi({ pending: json(PENDING_TWO), import: json(IMPORT_RUNNING_BODY, 409) })
+      await mountTopbar()
+      await clickImport()
+
+      await click('[data-test="import-confirm"]')
+
+      expect(text('[data-test="failure-title"]')).toBe('Another import is already running')
+      expect(text('[data-test="failure-detail"]')).toBe('Wait for it to finish, then try again.')
+      expect(text('[data-test="import-live"]')).toBe('Another import is already running')
       expect(text('[data-test="import-retry"]')).toBe('Try again')
       expectEnglishOnly()
     })

@@ -11,7 +11,7 @@ import { useTransfersStore } from '@/features/transfers/store'
 import type { HttpClient } from '@/services/http'
 import { ValidationError, toAppError } from '@/shared/errors'
 
-import { getPendingFiles, isDriveError, runImport } from './service'
+import { getPendingFiles, isDriveError, isImportRunning, runImport } from './service'
 import type { FailureKind, ImportFlow, PendingFiles } from './types'
 
 /**
@@ -78,7 +78,11 @@ export const useImportStore = defineStore('import', () => {
       flow.value =
         error instanceof ValidationError
           ? { step: 'reportUnreadable', error }
-          : { step: 'importFailed', kind: failureKind(rejection), error }
+          : {
+              step: 'importFailed',
+              kind: isImportRunning(rejection) ? 'busy' : failureKind(rejection),
+              error,
+            }
     } finally {
       void refreshPending(client)
       // An import always adds movements to the review queue, whatever the outcome.

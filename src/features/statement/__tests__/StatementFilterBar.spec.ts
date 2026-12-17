@@ -191,6 +191,19 @@ describe('StatementFilterBar (R2, R7, R9, R11, R15)', () => {
     expect(lastChange(wrapper)).toEqual(EMPTY_FILTERS)
   })
 
+  it('Clear filters forgets the search still waiting to be sent', async () => {
+    vi.useFakeTimers()
+    const wrapper = barOf({ uncategorized: true })
+    const field = wrapper.get<HTMLInputElement>('[data-test="statement-search"] input')
+    await field.setValue('luz')
+
+    await wrapper.get('[data-test="clear-filters"]').trigger('click')
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS * 2)
+
+    expect(wrapper.emitted('change')).toEqual([[EMPTY_FILTERS]])
+    expect(field.element.value).toBe('')
+  })
+
   it('follows the search the URL brings back', async () => {
     const wrapper = barOf({ q: 'luz' })
     const value = () =>
@@ -231,6 +244,21 @@ describe('StatementFilterBar (R2, R7, R9, R11, R15)', () => {
 
       expect(wrapper.emitted('change')).toHaveLength(1)
       expect(lastChange(wrapper)).toEqual({ ...EMPTY_FILTERS, q: 'gimnasio', allMonths: true })
+    })
+
+    it('ticked, it can be taken off with a text too long to search, and keeps the last one', async () => {
+      vi.useFakeTimers()
+      const wrapper = barOf({ q: 'gimnasio', allMonths: true })
+      await typeIn(wrapper, 'x'.repeat(101))
+      expect(boxOf(wrapper).attributes('disabled')).toBeUndefined()
+
+      await boxOf(wrapper).setValue(false)
+
+      expect(lastChange(wrapper)).toEqual({ ...EMPTY_FILTERS, q: 'gimnasio' })
+      // Off, it cannot be ticked again until the text can be searched.
+      await wrapper.setProps({ filters: { ...EMPTY_FILTERS, q: 'gimnasio' } })
+      expect(boxOf(wrapper).attributes('disabled')).toBeDefined()
+      expect(wrapper.text()).toContain(SEARCH_TOO_LONG)
     })
 
     it('a text too short takes it off, and another filter or text keeps it', async () => {

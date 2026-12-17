@@ -19,6 +19,7 @@ import { useImportStore } from '../store'
 import {
   DRIVE_ERROR_BODY,
   FULL_REPORT,
+  IMPORT_RUNNING_BODY,
   GET_DOUBTFUL,
   GET_MOVEMENTS,
   GET_NET_WORTH,
@@ -251,6 +252,28 @@ describe('useImportStore', () => {
       await store.start()
 
       expect(store.flow).toMatchObject({ step: 'importFailed', kind: 'server' })
+    })
+
+    it('fails as busy only on a 409 CONFLICT: another import is running', async () => {
+      for (const [status, code, kind] of [
+        [409, 'CONFLICT', 'busy'],
+        [409, 'SOMETHING_ELSE', 'server'],
+        [500, 'CONFLICT', 'server'],
+      ] as const) {
+        setActivePinia(createPinia())
+        vi.restoreAllMocks()
+        mockApi({
+          pending: json(PENDING_TWO),
+          import: json({ ...IMPORT_RUNNING_BODY, statusCode: status, code }, status),
+        })
+        const store = useImportStore()
+        await atConfirm(store)
+
+        await store.start()
+        await flushPromises()
+
+        expect(store.flow).toMatchObject({ step: 'importFailed', kind })
+      }
     })
 
     it('reports an unreadable report on a 200 that does not validate, and refreshes pending', async () => {

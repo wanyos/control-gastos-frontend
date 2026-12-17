@@ -31,6 +31,7 @@
     <MonthNav
       v-if="query.mode === 'month'"
       :month="query.month"
+      :first-month="FIRST_MONTH"
       @change="(month) => onMonth(month)"
     />
 
@@ -39,6 +40,7 @@
         variant="secondary"
         size="sm"
         aria-label="Previous year"
+        :disabled="query.year <= FIRST_YEAR"
         data-test="period-year-prev"
         @click="onYear(-1)"
       >
@@ -77,7 +79,15 @@ import { currentMonth } from '@/features/statement/months'
 import BaseButton from '@/shared/components/BaseButton.vue'
 import BaseSelect from '@/shared/components/BaseSelect.vue'
 
-import { COMPARE_LABEL, COMPARE_OPTIONS, MODE_MONTH, MODE_YEAR, switchMode } from '../reading'
+import {
+  COMPARE_LABEL,
+  COMPARE_OPTIONS,
+  FIRST_MONTH,
+  FIRST_YEAR,
+  MODE_MONTH,
+  MODE_YEAR,
+  switchMode,
+} from '../reading'
 import type { CompareMonth, MonthKey, PeriodMode, PeriodQuery } from '../types'
 
 const props = defineProps<{ query: PeriodQuery }>()

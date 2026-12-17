@@ -67,8 +67,8 @@ export function fabricated(
 }
 
 /** A raw movement with every field of the contract and nothing real in it. */
-const rawMovement = (bookingDate: string): Record<string, unknown> => ({
-  id: 1,
+const rawMovement = (bookingDate: string, id = 1): Record<string, unknown> => ({
+  id,
   type: 'expense',
   bookingDate,
   valueDate: bookingDate,
@@ -117,8 +117,32 @@ export function rawMonthPage(month: string): Record<string, unknown> {
 export function rawUncategorizedPage(month: string): Record<string, unknown> {
   const [amount, count] = REAL_UNCATEGORIZED[month] ?? ['0.00', 0]
   const net = amount === '0.00' ? '0.00' : `-${amount}`
-  return rawPage({ income: '0.00', expense: amount, net }, count)
+  return rawUncategorizedRows(
+    amount,
+    net,
+    Array.from({ length: count }, (_, index) => rawMovement(`${month}-01`, index + 1)),
+  )
 }
+
+/** One page with every row of it, up to the 200 the overview asks for at a time. */
+function rawUncategorizedRows(
+  expense: string,
+  net: string,
+  movements: Record<string, unknown>[],
+): Record<string, unknown> {
+  const total = movements.length
+  return {
+    movements,
+    pagination: { page: 1, pageSize: 200, total, totalPages: total === 0 ? 0 : 1 },
+    totals: { income: '0.00', expense, net },
+  }
+}
+
+/** Spending with no category, changed as the test needs it. Nothing real in it. */
+export const uncategorizedRow = (
+  id: number,
+  changes: Record<string, unknown> = {},
+): Record<string, unknown> => ({ ...rawMovement('2026-08-01', id), ...changes })
 
 /** The newest movement of the base: the list with no filters, one row. */
 export function rawLatestPage(latest: string | null = LATEST): Record<string, unknown> {

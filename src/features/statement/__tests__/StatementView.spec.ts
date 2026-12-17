@@ -9,6 +9,7 @@ import { formatMoney } from '@/shared/money'
 import { SEARCH_DEBOUNCE_MS } from '@/shared/movements'
 
 import StatementView from '../views/StatementView.vue'
+import { useStatementStore } from '../store'
 import { currentMonth, formatMonthLabel, monthRange, shiftMonth } from '../months'
 import {
   BIG_MONTH_PAGE_ONE,
@@ -1924,5 +1925,136 @@ describe('StatementView', () => {
       expect(box(wrapper).element.checked).toBe(false)
       expect(wrapper.get('[data-test="statement-month-label"]').text()).toBe('March 2026')
     })
+
+    it('goes back to the month when the box is taken off with a text too long', async () => {
+      const { api, router, wrapper } = await mountGym(ALL)
+      await search(wrapper, 'x'.repeat(101))
+
+      await box(wrapper).setValue(false)
+      await flushPromises()
+
+      expect(router.currentRoute.value.query).toEqual(IN_MONTH)
+      expect(box(wrapper).element.checked).toBe(false)
+      expect(api.queries()).toEqual([
+        'q=gimnasio&page=1&pageSize=200',
+        'from=2026-03-01&to=2026-03-31&q=gimnasio&page=1&pageSize=200',
+      ])
+    })
+
+    it('says it reloads the list, not a month, when Exclude from totals fails', async () => {
+      const { wrapper } = await mountView(ALL, {
+        ...fakeHistory(GYM_HISTORY),
+        bulkPatch: json({ statusCode: 500 }, 500),
+      })
+      await wrapper.get('[data-test="statement-start-selecting"]').trigger('click')
+      await wrapper.get('[data-test="statement-row-select"] input').setValue(true)
+
+      await wrapper.get('[data-test="statement-exclude"]').trigger('click')
+      await flushPromises()
+
+      expect(texts(wrapper, 'statement-action-error')).toEqual([
+        'Something went wrong. Reloading the list to show what really happened.',
+      ])
+    })
+  })
+
+  describe('the figures while another reading is on its way (roadmap, loose ends 60 and 64)', () => {
+    /** Answers at once until `hold` is called; from then on every list waits for `release`. */
+    async function mountHeld(url: string) {
+      const history = fakeHistory([...GYM_HISTORY, EXPENSE])
+      let held: Array<() => void> | null = null
+      const view = await mountView(url, {
+        ...history,
+        movements: (query) => {
+          const waiting = held
+          if (!waiting) return history.movements(query)
+          return new Promise((resolve) => {
+            waiting.push(() => resolve(history.movements(query)))
+          })
+        },
+      })
+      return {
+        ...view,
+        hold: () => {
+          held = []
+        },
+        release: async () => {
+          const waiting = held ?? []
+          held = null
+          for (const answer of waiting) answer()
+          await flushPromises()
+        },
+      }
+    }
+    const FIGURES = '[data-test="statement-totals"]'
+    const SCOPE = '[data-test="statement-scope"]'
+
+    it.each([
+      ['another month', '[data-test="statement-prev"]', 'in February 2026'],
+      ['all months', '[data-test="filter-all-months"] input', 'in all months'],
+      ['another filter', '[data-test="filter-uncategorized"] input', 'Uncategorized'],
+      ['Hide what does not count', '[data-test="statement-noise-switch"] input', 'in March 2026'],
+    ])('shows none while %s loads, and then its own', async (_name, control, words) => {
+      const { hold, release, wrapper } = await mountHeld('/movements?month=2026-03&q=gimnasio')
+      expect(wrapper.get(SCOPE).text()).toContain('1 movement matches these filters in March 2026')
+
+      hold()
+      const element = wrapper.get(control)
+      await (element.element.tagName === 'INPUT'
+        ? element.setValue(true)
+        : element.trigger('click'))
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="statement-loading"]').exists()).toBe(true)
+      expect(wrapper.find(FIGURES).exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('these filters')
+
+      await release()
+      expect(wrapper.find(FIGURES).exists()).toBe(true)
+      expect(wrapper.get(SCOPE).text()).toContain(words)
+    })
+
+    it('back on the month they belong to, they are shown before it answers', async () => {
+      const { hold, router, wrapper } = await mountHeld('/movements?month=2026-03&q=gimnasio')
+      hold()
+      await router.push('/movements?month=2026-02&q=gimnasio')
+      await flushPromises()
+      expect(wrapper.find(FIGURES).exists()).toBe(false)
+
+      router.back()
+      await flushPromises()
+
+      expect(wrapper.get(SCOPE).text()).toContain('1 movement matches these filters in March 2026')
+    })
+
+    it('a reload of the same month and filters keeps them in sight', async () => {
+      const { hold, wrapper } = await mountHeld('/movements?month=2026-03&q=gimnasio')
+      const before = wrapper.get(FIGURES).text()
+      hold()
+
+      // What the import does when it ends, with the month on screen.
+      const store = useStatementStore()
+      void store.show(store.month, store.filters, store.hideNoise)
+      await flushPromises()
+      expect(wrapper.get(FIGURES).text()).toBe(before)
+
+      // And the quiet one, after the other movements with the same text were changed.
+      useCategorizeSimilarStore().changedRun++
+      await flushPromises()
+      expect(wrapper.get(FIGURES).text()).toBe(before)
+    })
+  })
+
+  it('the Clear filters of an empty list forgets the search still waiting to be sent', async () => {
+    const { router, wrapper } = await mountView('/movements?month=2026-03&uncategorized=true', {
+      movements: json(EMPTY_MONTH_PAGE),
+    })
+    await wrapper.get('[data-test="statement-search"] input').setValue('luz')
+
+    await wrapper.get('[data-test="statement-empty-clear"]').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 20))
+    await flushPromises()
+
+    expect(router.currentRoute.value.query).toEqual({ month: '2026-03' })
   })
 })

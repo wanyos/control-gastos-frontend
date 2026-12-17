@@ -485,6 +485,13 @@ export const CLEAN_REPORT = {
   closing: CLOSING_NOTHING,
 }
 
+/** Another import is still running in the server (contract, `POST /api/import`). */
+export const IMPORT_RUNNING_BODY = {
+  statusCode: 409,
+  code: 'CONFLICT',
+  message: 'An import is already running; wait for it to finish',
+}
+
 export const DRIVE_ERROR_BODY = {
   statusCode: 503,
   code: 'DRIVE_CONNECTION_ERROR',
