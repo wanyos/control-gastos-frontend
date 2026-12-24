@@ -780,13 +780,20 @@ async function settledLookOfLastApply(page: Page) {
   return last
 }
 
+/** Written by vue-router itself since 5.5, with or without a `scrollBehavior`. */
+const ROUTER_SCROLL_KEY = 'vue-router:scroll'
+
 const storedInBrowser = (page: Page) =>
-  page.evaluate(() => ({
-    local: window.localStorage.length,
-    session: window.sessionStorage.length,
-    search: window.location.search,
-    hash: window.location.hash,
-  }))
+  page.evaluate(
+    (routerKey) => ({
+      local: window.localStorage.length,
+      // The names, so a failure says what was stored. Only that exact key is left out.
+      session: Object.keys(window.sessionStorage).filter((key) => key !== routerKey),
+      search: window.location.search,
+      hash: window.location.hash,
+    }),
+    ROUTER_SCROLL_KEY,
+  )
 
 // tasks.md does not ask for this test; the leader did when handing over the batch. The
 // test above dismisses before it reloads, so it cannot tell whether a reload alone
@@ -840,7 +847,7 @@ test('the result of applying looks the same on Rules and on Review and the next 
   await expect(page.getByTestId('last-apply-headline')).toHaveText(none)
 
   // Nothing of it was put where a reload could find it, so a reload forgets it.
-  expect(await storedInBrowser(page)).toEqual({ local: 0, session: 0, search: '', hash: '' })
+  expect(await storedInBrowser(page)).toEqual({ local: 0, session: [], search: '', hash: '' })
   await page.reload()
   await expect(page.getByTestId('movement-row')).toHaveCount(3)
   await expect(page.getByTestId('review-uncategorized-count')).toHaveText(
