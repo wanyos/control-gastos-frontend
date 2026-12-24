@@ -31,7 +31,7 @@
 
 ## Framework / Runtime
 
-- **Vue 3** `^3.5.47` — SFC (`.vue`) con Composition API. `jsx: preserve` /
+- **Vue 3** `^3.5.48` — SFC (`.vue`) con Composition API. `jsx: preserve` /
   `jsxImportSource: vue` habilitados por si se usa TSX.
 - **Runtime Node** — `engines`: `^22.22.2 || ^24.15.0 || >=26.0.0`. En desarrollo todo
   corre sobre Vite; no hay servidor propio (el backend es un proyecto hermano).
@@ -50,7 +50,7 @@
   declararla. El store de ejemplo del scaffold (`src/stores/counter.ts`) se retiró en
   el bootstrap; los stores viven por feature en `src/features/<feature>/store.ts`
   (ver `docs/architecture.md`).
-- **Routing:** Vue Router `^5.7.2` — `createWebHistory(import.meta.env.BASE_URL)`.
+- **Routing:** Vue Router `^5.7.6` — `createWebHistory(import.meta.env.BASE_URL)`.
   Ver `src/router/index.ts`: desde la feature #8 declara las rutas reales del
   shell (`/` redirige a `/net-worth`), y su `meta.label` / `meta.icon` es la
   única fuente de verdad de la sidebar y del título de la topbar.
@@ -285,7 +285,7 @@ feature #8; ver *Iconos (Lucide)*.
 > Feature #8 (`app-shell`, 2026-09-12). **Dependencia nueva aprobada** para esta
 > feature.
 
-- **Paquete:** `@lucide/vue` **1.93.0** (rango `^1.93.0` en `dependencies`; es
+- **Paquete:** `@lucide/vue` **1.96.0** (rango `^1.96.0` en `dependencies`; es
   código de runtime). Peer: `vue >=3.0.1`.
 - **Por qué este paquete y no otro:**
   - Es el paquete **oficial** de Lucide para Vue. `lucide-vue-next`, el nombre
@@ -343,7 +343,7 @@ feature #8; ver *Iconos (Lucide)*.
 
 ## Build / Dev tooling
 
-- **Bundler / build tool:** Vite `^8.4.4` con `@vitejs/plugin-vue` `^6.1.1` y
+- **Bundler / build tool:** Vite `^8.4.5` con `@vitejs/plugin-vue` `^6.1.2` y
   `@tailwindcss/vite`. **Sin `vite-plugin-vue-devtools`** desde la feature #12
   (decisión del humano): ya no aparece el botón flotante de Vue DevTools en
   `pnpm dev`. Para inspeccionar componentes o stores sigue valiendo la extensión
@@ -405,7 +405,7 @@ prettier --write --experimental-cli src/ e2e/ "*.config.ts" env.d.ts index.html 
 
 > Feature #12 (`dependency-cleanup-and-upgrade`, 2026-09-13). Decisión del
 > humano: **ESLint y todo su ecosistema se retiraron**; el único linter es
-> **oxlint** `~1.98.0`. `pnpm lint` = `run-s "lint:*"` → `oxlint . --fix`.
+> **oxlint** `~1.99.0`. `pnpm lint` = `run-s "lint:*"` → `oxlint . --fix`.
 
 **Dos entradas: una arregla, otra comprueba** (higiene 2026-09-30).
 `pnpm lint` lleva `--fix` y **modifica archivos**: perfecto mientras trabajas,
@@ -477,7 +477,7 @@ Configuración en `.oxlintrc.json`:
     Antes los globals del DOM (`HTMLElement`, `location`…) llegaban de rebote por
     `@types/jsdom`; al quitarlo (feature #12) se declaran explícitamente. Ningún
     test usa la API de `jsdom` (`new JSDOM(...)`): el entorno lo monta Vitest.
-- **E2E:** **Playwright** `^1.66.0`. Tras subir de versión hay que refrescar los
+- **E2E:** **Playwright** `^1.66.1`. Tras subir de versión hay que refrescar los
   navegadores con `npx playwright install`; los binarios van atados a la versión.
   - Comando: `pnpm test:e2e`.
   - Ubicación: `e2e/`.
@@ -706,15 +706,15 @@ el `DELETE` del id de la marca y otro `GET`. `e2e/import-dialog.spec.ts` solo a�
 
 ## Mantenimiento de dependencias
 
-> Última pasada: **2026-12-17**, tarea de mantenimiento (no es una feature): doce
-> paquetes menores y de parche (Vue 3.5.47, `vue-router` 5.7.2, Pinia 4.1.1,
-> `@lucide/vue` 1.93.0, Vite 8.4.4, `@vitejs/plugin-vue` 6.1.1, `vue-tsc` 3.4.2,
-> jsdom 31.3.0, oxlint 1.98.0, Prettier 3.10.3, Playwright 1.66.0, `@types/node`
-> 26.6.12) y cuatro dependencias indirectas con avisos de seguridad (`pnpm audit`
-> pasa de 12 a 4). **`vue-router` deja de estar en 5.4.0** (ver «Otras trampas
-> conocidas»). TypeScript 7 se volvió a probar y sigue sin entrar.
-> Informe: `progress/implementations/dependency-upgrade-2026-12-17.md`.
-> Pasadas anteriores: 2026-11-30 (`progress/implementations/dependency-upgrade-2026-11-30.md`:
+> Última pasada: **2026-12-24**, tarea de mantenimiento (no es una feature): ocho
+> paquetes menores y de parche (Vue 3.5.48, `vue-router` 5.7.6, `@lucide/vue`
+> 1.96.0, Vite 8.4.5, `@vitejs/plugin-vue` 6.1.2, `vue-tsc` 3.4.4, oxlint 1.99.0,
+> Playwright 1.66.1). TypeScript **7.1.2** se probó con `vue-tsc` 3.4.4 y sigue sin
+> entrar. `pnpm audit`: 3 moderados antes y después, todos de los tests.
+> Informe: `progress/implementations/dependency-upgrade-2026-12-24.md`.
+> Pasadas anteriores: 2026-12-17 (`progress/implementations/dependency-upgrade-2026-12-17.md`:
+> doce menores y de parche, `vue-router` sale de la 5.4.0),
+> 2026-11-30 (`progress/implementations/dependency-upgrade-2026-11-30.md`:
 > siete menores y de parche),
 > 2026-11-21 (`progress/implementations/dependency-upgrade-2026-11-21.md`:
 > doce menores y de parche, `jsdom` 31.0.1 mayor),
@@ -745,6 +745,20 @@ mira los `.vue`; desde el **2026-12-17** lo hace el paso 4 del plugin `harness`,
 también en `--fast`. Lo que sigue **sin** cubrir es `pnpm build`: en una
 actualización de dependencias hay que lanzarlo a mano. Ver la tabla completa en
 `docs/verification.md` → *Qué comprueba la puerta*.
+
+### Lo que subió por debajo en la pasada del 2026-12-24
+
+Comparando las claves de `packages:` del lockfile antes y después (**253 → 252**).
+Ninguna versión mayor de dependencias indirectas:
+
+- `vue-tsc` 3.4.4 sube los cuatro `@volar/*` de 2.4.33 a **2.4.35** (siguen pidiendo
+  `typescript <7`).
+- `vue-router` 5.7.6 deja de usar `muggle-string` 1.0.6, que sale (queda la 0.4.1,
+  de `vue-tsc`).
+- Los `@vue/compiler-*` y `@vue/shared` quedan en una sola versión, 3.5.48: al subir
+  `vue`, `@vue-macros/common` (de `vue-router`) y `@vue/test-utils` seguían en las
+  3.5.47; se igualaron con `pnpm update --depth 10`, dentro de los rangos.
+- `brace-expansion` 5.1.5 → 5.1.6. `rolldown` no cambia (sigue en 1.5.1).
 
 ### Lo que subió por debajo en la pasada del 2026-12-17
 
@@ -853,9 +867,9 @@ y `typescript` se queda en `~6.0.3` (la última 6.0.x publicada):
    `version` y rutas `unstable/*` (`unstable/sync`, `unstable/ast`…); ya no hay
    `typescript/lib/*` ni la API JS clásica.
 2. **`vue-tsc` depende de esa API y no arranca.** Comprobado por última vez el
-   **2026-12-17** con `vue-tsc` **3.4.2** y `typescript` `7.0.2`, instalados
-   en el propio repo; antes, el 2026-11-30, el 2026-11-21 y el 2026-11-01 con la misma `vue-tsc`
-   3.3.14, el 2026-10-28 con 3.3.13 y el 2026-10-04 con 3.3.12. Las seis veces `pnpm type-check`
+   **2026-12-24** con `vue-tsc` **3.4.4** y `typescript` **`7.1.2`**, instalados
+   en el propio repo; antes, el 2026-12-17 con `vue-tsc` 3.4.2 y `typescript` 7.0.2, el 2026-11-30, el 2026-11-21 y el 2026-11-01 con la misma `vue-tsc`
+   3.3.14, el 2026-10-28 con 3.3.13 y el 2026-10-04 con 3.3.12. Las siete veces `pnpm type-check`
    termina con exit 1 y este error, antes de comprobar ningún archivo:
 
    ```
@@ -914,8 +928,16 @@ y `typescript` se queda en `~6.0.3` (la última 6.0.x publicada):
    `ERR_PACKAGE_PATH_NOT_EXPORTED`. `pnpm build` y `./init.sh` no se repitieron con
    la 7 instalada.
 
+   **Prueba del 2026-12-24**, con TypeScript **7.1.2** (la primera 7.1 estable) y
+   `vue-tsc` **3.4.4**: lo mismo. `pnpm add` avisa de peers y `pnpm peers check`
+   sale con 1 (`@volar/typescript` y `@volar/language-service` 2.4.35 piden `<7`);
+   `pnpm type-check --force` sale con 1 con el mismo `ERR_PACKAGE_PATH_NOT_EXPORTED`
+   (`resolveTscPath`, `vue-tsc\index.js:100:43`) y `pnpm build` sale con 1
+   (`ERROR: "type-check" exited with 1.`). `./init.sh` no se repitió con la 7
+   instalada.
+
 Tras las pruebas del 2026-10-04, del 2026-10-28, del 2026-11-01, del 2026-11-21,
-del 2026-11-30 y del 2026-12-17 se volvió a `typescript` `~6.0.3` (la última 6.0.x publicada) y los comandos
+del 2026-11-30, del 2026-12-17 y del 2026-12-24 se volvió a `typescript` `~6.0.3` (la última 6.0.x publicada) y los comandos
 quedaron otra vez en exit 0.
 
 **El camino que hay (investigado el 2026-11-01; detalle, fuentes y opciones en
@@ -952,6 +974,9 @@ opciones»):**
   (`4.0.0-alpha.13`). Se cumple una de las dos condiciones. Con `typescript` 7.1.2,
   `vue-tsc` 3.4.2 da el mismo `ERR_PACKAGE_PATH_NOT_EXPORTED` (probado por el
   reviewer fuera del repo).
+- Estado el 2026-12-24 (`pnpm view … dist-tags`): `typescript` `latest 7.1.2`;
+  `@vue/content-mapper` sigue en alfa (`alpha 4.0.0-alpha.18`, `latest
+  4.0.0-alpha.0`). Sigue cumpliéndose solo una de las dos condiciones.
 - Probado el 2026-11-01 en una **copia del proyecto fuera del repo** (no en el
   repo): con TypeScript 7.1.0-beta y `@vue/content-mapper` 4.0.0-alpha.2, `tsc -b
   --runExternalCode` sí revisa los `.vue` (detecta un error metido a propósito en
@@ -976,7 +1001,7 @@ El otro motivo que había (`typescript-eslint` limitaba TypeScript a `<6.1.0`)
 nueva de `vue-tsc`: la 3.3.14 declara `typescript <7` (por `@volar` 2.4.30). Hasta
 el 2026-10-28 la regla era «cuando `vue-tsc` publique una versión posterior a la
 3.3.13»; salió la 3.3.14 y seguía pidiendo `typescript/lib/tsc`. La 3.4.2
-(2026-12-17), tampoco. Desde el
+(2026-12-17) y la 3.4.4 (2026-12-24, ya con `typescript` 7.1.2), tampoco. Desde el
 2026-11-01 se reintenta cuando se cumplan **las dos**: `typescript` **7.1.0
 estable** publicada (prevista el 2026-11-24) y una **4.0.0 no alfa** de
 `@vue/content-mapper` (beta o estable). Hasta entonces, en cada pasada basta con
@@ -1017,7 +1042,7 @@ ofreciendo la 7: es esperado, no es un despiste.
   `vue-router:scroll`, aunque el router no tenga `scrollBehavior` (este no lo
   tiene). Por eso se quedó en 5.4.0 en las pasadas del 2026-11-21 y del 2026-11-30:
   `e2e/category-rules.spec.ts` exigía `sessionStorage` vacío. Desde el
-  **2026-12-17** está en 5.7.2 y esa prueba exige que no haya ninguna clave **salvo
+  **2026-12-17** ya no está en la 5.4.0 (hoy, 5.7.6; repetido el 2026-12-24) y esa prueba exige que no haya ninguna clave **salvo
   esa, por su nombre exacto**. Al navegar no cambia nada: el router solo guarda
   posiciones con `history.scrollRestoration` en `manual`, que solo pone él si hay
   `scrollBehavior`; aquí sigue en `auto` y lo guardado es siempre `{}`. Medido en
